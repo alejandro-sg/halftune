@@ -32,6 +32,7 @@ The web version (`web/online.html`, joined to `app.html` by `scripts/web_page.py
 
 The website (`docs/index.html`, served by GitHub Pages from `docs/` on `main`):
 
+- The public address is `https://alejandrosierra.com/halftune`: the alejandrosierra.com repo proxies it to GitHub Pages. That address has no trailing slash, so link files in `docs/` as `/halftune/file`, not `file`.
 - One file, no build step. Every section draws its picture with the same dots: add a function to `scenes` and name it in the
   section's `data-scene`.
 - `docs/app.jpg` shows made-up reasons and drawn covers. Never replace it with someone's own list or with real album covers.
