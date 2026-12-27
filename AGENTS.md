@@ -28,7 +28,7 @@ The web version (`web/online.html`, joined to `app.html` by `scripts/web_page.py
 - It must contain nobody's library, picks or votes, and must not ask Claude for anything until the person does. `SAMPLES` is a
   hand-picked list across genres, not anyone's taste.
 - It must not contain Apple's covers or previews: we may link to them, not host them.
-- Its introduction and Crate menu link to the source code on GitHub. Change both by editing the link in `#intro`.
+- The GitHub button in the top row (`#github`) is how people find the Mac app and the source code. Keep it visible on every card.
 
 The website (`docs/index.html`, served by GitHub Pages from `docs/` on `main`):
 

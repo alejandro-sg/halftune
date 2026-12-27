@@ -3,7 +3,9 @@
 #intro h2, #start h2 { font-size: 24px; line-height: 1.15 }
 #intro p { font-size: 16px }
 #intro .button + .button { margin-top: -6px }
-#intro a { font: 700 15px/1.2 var(--chrome); color: inherit; text-underline-offset: 3px; text-align: center; padding: 4px }
+#github { margin-left: auto; display: flex; align-items: center; padding: 9px 18px 9px 12px; font: 700 16px/1.2 var(--chrome); white-space: pre; text-decoration: none;
+  color: var(--paper); background: var(--ink); border: 2px solid var(--ink); border-radius: 99px }
+#github svg { width: 22px; height: 22px; margin-right: 9px } #github:hover { color: var(--ink); background: var(--sun) }
 #start label { display: grid; gap: 8px; font: 700 15px/1.25 var(--chrome) }
 #start textarea { font: 16px/1.4 "Avenir Next", Jost, sans-serif; color: inherit; background: #fff; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; resize: none; width: 100% }
 #start small { font-size: 13px; color: var(--soft) }
@@ -19,27 +21,30 @@ body:not(.intro) #intro, body:not(.starting) #start, body:is(.intro, .starting) 
 #clear { flex: none; padding: 8px 16px; font-size: 17px; line-height: 1.1 }
 body:is(.intro, .starting) #clear { display: none }
 .busy #disc { transform: translateX(36%) } .busy #disc svg { animation-play-state: running }
-@media (min-width: 761px) { .starting:not(.classic) #grid[hidden] { display: flex !important } .classic.online #sleeve { max-height: calc(100vh - 470px) } .classic.starting #sleeve { max-height: calc(100vh - 490px) } .classic.intro #sleeve { max-height: calc(100vh - 530px) } body.online { min-height: 700px } }
+@media (min-width: 761px) { .starting:not(.classic) #grid[hidden] { display: flex !important } .classic.online #sleeve { max-height: calc(100vh - 470px) } .classic.starting #sleeve { max-height: calc(100vh - 490px) } body.online { min-height: 700px } }
 @media (min-width: 761px) and (max-width: 1100px) { .online .row .button { font-size: 13px } .classic.online .row .button { font-size: 13px } }
 @media (max-width: 760px) {
   body.online { min-height: 640px }
   #intro, #start { border-top: 0; border-radius: 0 0 18px 18px; gap: 12px; padding: 16px } #intro h2, #start h2 { font-size: 21px } #intro p { font-size: 15px }
   #clear { padding: 6px 12px; font-size: 15px }
+  #github { font-size: 15px; padding: 8px 12px 8px 9px } #github svg { width: 20px; height: 20px } body:not(.intro) #github span { display: none } .classic #github { padding: 8px 10px }
   .online #done { flex-wrap: wrap; gap: 8px; align-content: center }
 }
+/* The smallest phones have room for the words only on the introduction. */
+@media (max-width: 420px) { body:not(.intro, .classic) #github { font-size: 0; padding: 8px } body:not(.intro, .classic) #github svg { margin: 0 } }
 .classic :is(#intro, #start) { background: none; border: 0; border-radius: 0 }
 .classic #intro .button + .button { margin-top: -4px }
-.classic #intro a { font-family: var(--chrome); font-weight: 400 }
+.classic #github { font-weight: 400; font-size: 15px; padding: 6px 14px; border-width: 0; border-radius: 0 } .classic #github svg { width: 18px; height: 18px }
 .classic #start label { font-family: var(--chrome); font-weight: 400 }
 .classic #clear { padding: 3px 10px; font-size: 13px; border-radius: 5px }
 </style>
 <template id="cards">
+  <a id="github" aria-label="Mac app on GitHub" href="https://github.com/alejandro-sg/halftune" target="_blank" rel="noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>Mac app<span> on GitHub</span></a>
   <div id="intro">
     <h2>Find songs you don't know yet</h2>
     <p>Name a few artists you love, and Claude picks songs for you. Keep the ones you like and toss the rest. The next picks learn from both.</p>
     <button class="button primary" id="mine">Make my own crate</button>
     <button class="button" id="browse">Look through samples</button>
-    <a href="https://github.com/alejandro-sg/halftune" target="_blank" rel="noreferrer">Mac app on GitHub</a>
   </div>
   <form id="start">
     <h2><label for="taste">Which artists or songs do you love?</label></h2>
@@ -106,10 +111,10 @@ function online() {
   $('#front').append(clear);
   const menu = make('details', { id: 'crate-menu' }), items = make('div', { className: 'menu' });
   const change = make('button', { textContent: 'Change what I love' }), reset = make('button');
-  const source = $('#intro a').cloneNode(true);
-  items.append(change, reset, source);
+  items.append(change, reset);
   menu.append(make('summary', { textContent: 'Crate' }), items);
   $('#song-menu').after(menu);
+  $('header').append($('#github'));
   const say = text => { $('#alert').textContent = text; $('#alert').hidden = !text; };
   const sign = text => { heading = text; $('#picks-title').textContent = text; };
   const sampling = () => !taste && songs.some(s => s.sample);
