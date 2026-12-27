@@ -36,7 +36,9 @@ The website (`docs/index.html`, served by GitHub Pages from `docs/` on `main`):
 - One file, no build step. Every section draws its picture with the same dots: add a function to `scenes` and name it in the
   section's `data-scene`.
 - `docs/app.jpg` shows made-up reasons and drawn covers. Never replace it with someone's own list or with real album covers.
-- Check it wide, at 390 px, with reduced motion, and with JavaScript off.
+- It has a light and a dark theme. The dark one prints light dots on dark paper: `dotColor` picks the dots, and the role
+  colors in `:root` pick the rest.
+- Check it in both themes, wide, at 390 px, with reduced motion, and with JavaScript off.
 
 The Mac app (`mac/main.swift`) runs the bundled Python with `/usr/bin/python3`, which is 3.9, so keep the code working there.
 `--until-closed` stops the server when the app goes away. The product is called Halftune; the package, folder and data folder
