@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<title>Halftune</title>
+<style>
+/* Futura and Avenir Next come with every Mac. */
+:root {
+  --desk: #ff9fbe; --dot: #f98bae; --paper: #fff7f3; --ink: #1c2aa8; --soft: #4a53b0; --sun: #ffd83d;
+  --chrome: Futura, Jost, "Century Gothic", sans-serif;
+  color-scheme: only light;
+}
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { height: 100%; overflow: auto }
+body { height: 100%; min-height: 600px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; color: var(--ink); background: var(--desk);
+  font: 15px/1.4 "Avenir Next", Jost, "Helvetica Neue", sans-serif }
+#desk { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1 }
+button, summary, .button { font: 700 15px/1.2 var(--chrome); color: inherit; cursor: pointer }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px }
+
+/* Top row */
+header { display: flex; align-items: center; gap: 8px; padding: 14px 24px 0; z-index: 1000 }
+h1 { font: 700 24px/1 var(--chrome); letter-spacing: -.01em; display: flex; align-items: center; gap: 9px; margin-right: 4px; padding: 6px 18px 6px 10px;
+  color: var(--ink); background: var(--sun); border: 2px solid var(--ink); border-radius: 99px }
+h1 svg { width: 26px; height: 26px }
+details { position: relative }
+summary { list-style: none; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper) }
+summary::-webkit-details-marker { display: none }
+details[open] summary, summary:hover { background: var(--sun) }
+.menu { position: absolute; top: calc(100% + 6px); left: 0; width: max-content; min-width: 210px; padding: 6px 0; background: var(--paper);
+  border: 2px solid var(--ink); border-radius: 14px; overflow: hidden }
+.menu button, .menu a { display: flex; justify-content: space-between; gap: 24px; width: 100%; padding: 7px 14px 7px 32px; border: 0; position: relative;
+  background: none; font: 700 15px/1.2 var(--chrome); color: inherit; text-decoration: none; text-align: left }
+.menu :is(button, a):is(:hover, :focus-visible) { background: var(--ink); color: var(--paper); outline: 0 }
+.menu button:disabled { opacity: .45; background: none; color: inherit; cursor: default }
+kbd { font: inherit }
+.menu :is([aria-checked=true], [aria-current])::before { content: "✓"; position: absolute; left: 12px }
+
+/* Toss on the left, the record in the middle, Keepers on the right */
+main { position: relative; display: grid; grid-template-columns: minmax(130px, 1fr) auto minmax(130px, 1fr);
+  align-items: center; justify-items: center; min-height: 0 }
+h2 { font: 700 17px/1.1 var(--chrome) }
+#player { --side: min(440px, 100vh - 320px, 34vw); display: grid; grid-template-columns: var(--side) calc(var(--side) * .36) 290px; align-items: center }
+#sleeve { position: relative; width: var(--side); height: var(--side) }
+#stage { position: relative; height: 100%; border: 2px solid var(--ink); background: var(--paper) }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated }
+/* The record slides out of its sleeve and spins while it plays. */
+#disc { position: absolute; inset: 2.5%; transform: translateX(14%); transition: transform .5s cubic-bezier(.3, 1.3, .6, 1) }
+.playing #disc { transform: translateX(36%) }
+#disc svg { width: 100%; height: 100%; display: block; animation: spin 1.8s linear infinite paused }
+.playing #disc svg { animation-play-state: running }
+@keyframes spin { to { rotate: 1turn } }
+#seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize }
+#seek:disabled { cursor: default }
+#stage:has(#seek:focus-visible)::after { content: ""; position: absolute; inset: 6px; border: 3px solid var(--ink); outline: 3px solid var(--paper); pointer-events: none }
+#about { display: flex; flex-direction: column; gap: 14px; padding: 20px 18px; min-width: 0;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 18px }
+#words { min-height: 206px; overflow: hidden }
+#title { font: 700 28px/1.1 var(--chrome); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden }
+#artist { font-size: 17px; margin-top: 6px }
+#why { color: var(--soft); margin-top: 10px }
+#artist, #why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+#why { -webkit-line-clamp: 3 }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.row .button { padding-inline: 2px; white-space: nowrap }
+.button { display: inline-block; padding: 11px 8px; background: var(--paper); border: 2px solid var(--ink); border-radius: 99px;
+  text-align: center; text-decoration: none }
+.button:hover, .button:active { background: var(--sun) }
+.button:disabled { opacity: .45; background: var(--paper); cursor: default }
+#play, .primary { background: var(--ink); color: var(--paper) }
+#play:hover:not(:disabled), .primary:hover:not(:disabled) { background: var(--soft) }
+#play:disabled, .primary:disabled { background: var(--ink); color: var(--paper) }
+/* Apple asks for its own badge, unchanged, and this credit beside the previews. */
+#store { display: flex; align-items: center; justify-content: center; gap: 12px }
+#store p { flex: 0 1 118px; font-size: 12px; line-height: 1.25; text-wrap: balance } #open { flex: none; color: inherit } #open img { display: block }
+@media (min-width: 761px) and (max-width: 1100px) { #store { flex-direction: column; gap: 6px } #store p { flex: none; text-align: center } }
+
+/* Where records go: dots for tossed, solid for kept */
+.icon { display: grid; place-items: center; min-width: 124px; padding: 0; background: none; border: 0; gap: 8px }
+.icon svg { width: 116px; height: 116px; transition: scale .15s }
+.icon span { background: var(--paper); padding: 3px 11px; border-radius: 99px; white-space: nowrap }
+.icon:hover svg, .icon.over svg { scale: 1.1 }
+.icon.over svg { color: var(--sun) }
+.icon.over span { background: var(--ink); color: var(--paper) }
+
+/* The crate: records stand behind its front, and the chosen one is pulled up */
+#picks { position: relative; min-width: 0 }
+#grid { list-style: none; display: flex; height: 158px; padding: 26px max(24px, 50% - 1010px) 0; overflow: auto hidden; scrollbar-width: none }
+#grid li { flex: 0 0 64px; min-width: 64px }
+#grid li:last-child { flex-basis: 136px }
+#grid::before, #grid::after { content: ""; margin: auto }
+.song { position: relative; display: block; width: 100%; height: 132px; padding: 0; border: 0; background: none; touch-action: pan-x }
+.song .cover { position: absolute; left: 0; top: 8px; width: 128px; height: 128px; pointer-events: none; transition: transform .12s steps(3) }
+.song:hover .cover { transform: translateY(-10px) }
+.song[aria-current=true] .cover { transform: translateY(-22px); outline: 4px solid var(--sun); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink), 0 0 0 8px var(--ink) }
+.song[aria-current=true] { z-index: 2 }
+.song:focus-visible { outline: 0; z-index: 3 }
+.song:focus-visible .cover { outline: 4px solid var(--ink); outline-offset: 2px }
+.cover { position: relative; display: block; flex: none; background: var(--paper); box-shadow: 0 0 0 2px var(--ink) }
+.cover canvas, .cover img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated }
+.cover img { image-rendering: auto; object-fit: cover; opacity: 0 }
+.song:hover img, .color .cover img, .pile .cover img { opacity: 1 }
+#front { position: relative; z-index: 3; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 0 24px; height: 58px; border-top: 2px solid var(--ink); background:
+  radial-gradient(circle, var(--ink) 3px, transparent 3.6px) 0 0 / 16px 16px, var(--sun) }
+#front h2 { min-width: 0; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#done { display: flex; align-items: center; justify-content: center; gap: 18px; height: 158px; padding: 0 20px }
+#done p { background: var(--paper); padding: 10px 14px; border: 2px solid var(--ink); border-radius: 9px }
+
+/* Keepers and tossed */
+.pile { position: absolute; z-index: 20; display: flex; flex-direction: column; width: 360px; max-height: calc(100% - 32px); top: 16px;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; overflow: hidden }
+.pile > div { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 12px 18px; border-bottom: 2px solid var(--ink) }
+.pile > div .button { padding: 6px 12px }
+#keepers { right: 24px } #tossed { left: 24px }
+.pile ul { list-style: none; padding: 8px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink) transparent }
+.pile li { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; padding: 7px 14px }
+.pile .cover { width: 44px; height: 44px }
+.pile li b { display: block; font: 700 15px/1.2 var(--chrome); overflow-wrap: anywhere }
+.pile li .button { padding: 6px 10px; font-size: 13px }
+.pile p { padding: 22px 18px }
+.pile footer { padding: 12px 14px; border-top: 2px solid var(--ink) }
+.pile footer .button { padding-inline: 14px }
+
+.ghost { position: fixed; z-index: 2000; pointer-events: none; color: var(--ink) }
+#drag { position: fixed; z-index: 2001; pointer-events: none; width: 128px; height: 128px; margin: -64px; box-shadow: 0 0 0 2px var(--ink) }
+#alert { position: fixed; z-index: 1500; left: 50%; bottom: 72px; translate: -50% 0; background: var(--paper); padding: 12px 18px;
+  border: 2px solid var(--ink); border-radius: 14px; width: max-content; max-width: calc(100% - 32px) }
+
+@media (max-width: 1100px) { main { grid-template-columns: minmax(104px, 1fr) auto minmax(104px, 1fr) } .icon { min-width: 100px } .icon svg { width: 84px; height: 84px }
+  #player { --side: min(360px, 100vh - 320px, 30vw); grid-template-columns: var(--side) calc(var(--side) * .3) 250px } #title { font-size: 23px; -webkit-line-clamp: 3 } #words { min-height: 182px } }
+@media (max-width: 800px) and (min-width: 761px) { .icon { font-size: 13px } }
+@media (max-width: 760px) {  /* phones, and the menu bar player */
+  body { min-height: 560px }
+  :is(#weeks, #app) .menu { left: auto; right: 0 }
+  header { padding: 10px 14px 0; gap: 6px } summary { padding: 8px 11px } h1 { font-size: 0; gap: 0; margin: 0; padding: 5px } .classic h1 { display: none }
+  main { grid-template: minmax(0, 1fr) auto / 1fr 1fr; padding: 10px 14px 0; gap: 8px }
+  #player { grid-area: 1 / 1 / 2 / 3; display: flex; flex-direction: column; align-items: stretch; width: 100%; height: 100% }
+  #player > i { display: none }
+  #sleeve { flex: 1; width: 100%; height: auto; min-height: 0 }
+  #disc { display: none }
+  #about { padding: 12px 14px 14px; gap: 10px; border-top: 0; border-radius: 0 0 18px 18px }
+  #words { min-height: 0 } #title { font-size: 21px; -webkit-line-clamp: 2 } #artist { font-size: 15px; margin-top: 2px } #why { margin-top: 4px }
+  .icon { grid-template-columns: auto auto; min-width: 0 } .icon svg { width: 36px; height: 36px }
+  .pile { left: 14px !important; right: 14px !important; width: auto; top: 10px }
+  #grid { height: 116px; padding-top: 22px } #grid li { flex-basis: 52px; min-width: 52px } #grid li:last-child { flex-basis: 104px }
+  .song { height: 94px } .song .cover { width: 96px; height: 96px }
+  .song[aria-current=true] .cover { transform: translateY(-12px) }
+  #front { height: 46px; padding: 0 14px } #front h2 { padding: 6px 14px }
+  #done { height: 116px }
+  #alert { top: 62px; bottom: auto }
+}
+@media (prefers-reduced-motion: reduce) { .song .cover, #disc, .icon svg { transition: none } #disc svg { animation: none } }
+
+/* ---- The classic Mac look, switched on from the View menu ---- */
+.classic :focus-visible { outline-color: var(--ink) }
+.classic { --desk: #e79a72; --dot: #e08c61; --paper: #fff8f5; --ink: #28150c; --soft: #6b4a3c; --sun: #fff8f5;
+  --chrome: Krungthep, "Pixelify Sans", Geneva, sans-serif; font: 14px/1.4 Geneva, "Pixelify Sans", sans-serif;
+  background: repeating-conic-gradient(var(--dot) 0 25%, var(--desk) 0 50%) 0 0 / 4px 4px }
+.classic #desk, .classic #disc, .classic .icon svg:first-child, body:not(.classic) .icon svg.mac { display: none }
+.classic :is(h1, h2, summary, .button, .icon span, .menu :is(button, a), .menu a, #title, .pile li b, #start label) { font-family: var(--chrome); font-weight: 400 }
+.classic :is(.button, #start textarea) { border-radius: 8px }
+.classic .song:focus-visible .cover { outline: 3px solid var(--ink); outline-offset: 4px }
+.classic .button:not(:disabled):hover, .classic .menu :is(button, a):not(:disabled):hover { background: var(--ink); color: var(--paper) }
+.classic .icon span { border-radius: 3px } .classic .icon svg { width: 64px; height: 64px; shape-rendering: crispEdges } .classic .icon { min-width: 96px }
+.classic .icon.over svg { color: inherit } .classic .icon.over svg path:first-child { fill: var(--ink) }
+.classic header { padding: 0 8px; gap: 0; background: var(--paper); border-bottom: 2px solid var(--ink) }
+.classic h1 { font-size: 15px; letter-spacing: 0; padding: 0 12px 0 6px; border: 0; background: none } .classic h1 svg { width: 18px; height: 18px }
+.classic summary { border: 0; border-radius: 0; background: none; padding: 8px 14px } .classic :is(details[open] summary, summary:hover) { background: var(--ink); color: var(--paper) }
+.classic .menu { top: 100%; padding: 4px 0; border-radius: 0 0 8px 8px; box-shadow: 4px 4px 0 var(--ink) }
+.classic :is(#player, #picks, .pile) { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 6px 6px 0 var(--ink) }
+.classic :is(#about, #start) { background: none; border: 0; border-radius: 0 }
+.classic :is(#front, .pile > div) { padding: 0 8px; height: 34px; border: 0; border-bottom: 2px solid var(--ink); background: repeating-linear-gradient(var(--ink) 0 1px, transparent 1px 4px) 0 7px / 100% 18px no-repeat }
+.classic :is(#front h2, .pile h2) { border: 0; border-radius: 0; padding: 4px 10px; background: var(--paper); font-size: 15px }
+.classic .pile > div { justify-content: center } .classic .pile > div .button { position: absolute; left: 10px; width: 24px; height: 24px; padding: 0; font-size: 0; border-radius: 3px }
+.classic .cover { box-shadow: 0 0 0 2px var(--ink) }
+@media (max-width: 760px) {
+  .classic .icon { min-width: 0 } .classic .icon svg { width: 34px; height: 34px }
+  .classic #picks { margin: 0 14px 14px; min-width: 0; overflow: hidden; box-shadow: 4px 4px 0 var(--ink) } .classic #player { box-shadow: 4px 4px 0 var(--ink) }
+  .classic #front { border-bottom: 0; border-top: 2px solid var(--ink) }
+}
+@media (min-width: 761px) {
+  .classic { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(400px, 40vw, 460px) }
+  .classic header { grid-column: 1 / -1 }
+  .classic #picks { grid-area: 2 / 1; margin: 24px 6px 32px 28px; display: flex; flex-direction: column; overflow: hidden }
+  .classic main { grid-area: 2 / 2; grid-template: auto 1fr auto auto / 1fr 116px; padding: 24px 12px 26px 20px; align-items: end; column-gap: 14px; row-gap: 18px }
+  .classic #player { grid-area: 1 / 1 / 5 / 2; align-self: start; display: block; width: 100% }
+  .classic #sleeve { width: 100%; height: auto; aspect-ratio: 1; max-height: calc(100vh - 424px) } .classic #stage { border-width: 0 0 2px; border-radius: 8px 8px 0 0; overflow: hidden }
+  .classic #keep-icon { grid-area: 3 / 2 } .classic #toss-icon { grid-area: 4 / 2 }
+  .classic #words { min-height: 152px } .classic #title { font-size: 22px; -webkit-line-clamp: 2 }
+  .classic .pile { left: auto; right: 132px; top: 60px; max-height: calc(100% - 76px) }
+  .classic #front { order: -1; flex: none }
+  .classic #grid { flex: 1; height: auto; min-height: 0; padding: 18px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px 6px; align-content: start; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--ink) transparent }
+  .classic #grid::before, .classic #grid::after { display: none }
+  .classic .song { height: auto; display: grid; justify-items: center; gap: 6px; padding: 4px }
+  .classic .song .cover { position: relative; top: 0; width: 96px; height: 96px; transform: none; outline: 0; box-shadow: 0 0 0 2px var(--ink) }
+  .classic .song::after { content: attr(data-title); font: 13px/1.3 Geneva, "Pixelify Sans", sans-serif; padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere }
+  .classic .song[aria-current=true]::after { background: var(--ink); color: var(--paper) }
+  .classic #done { flex: 1; flex-direction: column }
+}
+</style>
+<canvas id="desk" aria-hidden="true"></canvas>
+
+<header>
+  <h1><svg viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M9 1.5a7.5 7.5 0 0 0 0 15v-5.4a2.1 2.1 0 0 1 0-4.2z"/><circle cx="10.5" cy="3.6" r="1.05"/><circle cx="10.5" cy="6.3" r="1.05"/><circle cx="10.5" cy="11.7" r="1.05"/><circle cx="10.5" cy="14.4" r="1.05"/><circle cx="13.1" cy="4.95" r="0.85"/><circle cx="13.1" cy="7.65" r="0.85"/><circle cx="13.1" cy="10.35" r="0.85"/><circle cx="13.1" cy="13.05" r="0.85"/><circle cx="15.5" cy="6.3" r="0.6"/><circle cx="15.5" cy="9" r="0.6"/><circle cx="15.5" cy="11.7" r="0.6"/></svg>Halftune</h1>
+  <details id="song-menu">
+    <summary>Song</summary>
+    <div class="menu">
+      <button data-do="play">Play or pause <kbd>Space</kbd></button>
+      <button data-do="next">Next <kbd>→</kbd></button>
+      <button data-do="previous">Previous <kbd>←</kbd></button>
+      <button data-do="keep">Keep <kbd>K</kbd></button>
+      <button data-do="toss">Toss <kbd>T</kbd></button>
+      <button data-do="undo" id="undo" disabled>Undo <kbd>Z</kbd></button>
+    </div>
+  </details>
+  <details>
+    <summary>View</summary>
+    <div class="menu">
+      <button data-do="color" id="color" role="switch" aria-checked="false">Covers in color <kbd>C</kbd></button>
+      <button data-do="classic" id="classic" role="switch" aria-checked="false">Classic Mac look</button>
+    </div>
+  </details>
+  <details id="weeks" hidden>
+    <summary>Week</summary>
+    <div class="menu"></div>
+  </details>
+  <details id="app" hidden>
+    <summary>App</summary>
+    <div class="menu">
+      <button data-app="window">Open in a window</button>
+      <button data-app="login" id="login" role="switch" aria-checked="false">Open at login</button>
+      <button data-app="quit">Quit</button>
+    </div>
+  </details>
+</header>
+
+<main>
+  <button class="icon" id="toss-icon" aria-expanded="false" data-do="tossed">
+    <svg viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><circle cx="66.0" cy="50.0" r="3.7"/><circle cx="63.9" cy="58.0" r="3.7"/><circle cx="58.0" cy="63.9" r="3.7"/><circle cx="50.0" cy="66.0" r="3.7"/><circle cx="42.0" cy="63.9" r="3.7"/><circle cx="36.1" cy="58.0" r="3.7"/><circle cx="34.0" cy="50.0" r="3.7"/><circle cx="36.1" cy="42.0" r="3.7"/><circle cx="42.0" cy="36.1" r="3.7"/><circle cx="50.0" cy="34.0" r="3.7"/><circle cx="58.0" cy="36.1" r="3.7"/><circle cx="63.9" cy="42.0" r="3.7"/><circle cx="75.0" cy="50.0" r="3.4"/><circle cx="73.5" cy="58.6" r="3.4"/><circle cx="69.2" cy="66.1" r="3.4"/><circle cx="62.5" cy="71.7" r="3.4"/><circle cx="54.3" cy="74.6" r="3.4"/><circle cx="45.7" cy="74.6" r="3.4"/><circle cx="37.5" cy="71.7" r="3.4"/><circle cx="30.8" cy="66.1" r="3.4"/><circle cx="26.5" cy="58.6" r="3.4"/><circle cx="25.0" cy="50.0" r="3.4"/><circle cx="26.5" cy="41.4" r="3.4"/><circle cx="30.8" cy="33.9" r="3.4"/><circle cx="37.5" cy="28.3" r="3.4"/><circle cx="45.7" cy="25.4" r="3.4"/><circle cx="54.3" cy="25.4" r="3.4"/><circle cx="62.5" cy="28.3" r="3.4"/><circle cx="69.2" cy="33.9" r="3.4"/><circle cx="73.5" cy="41.4" r="3.4"/><circle cx="83.5" cy="50.0" r="2.9"/><circle cx="82.4" cy="58.3" r="2.9"/><circle cx="79.4" cy="66.1" r="2.9"/><circle cx="74.4" cy="72.9" r="2.9"/><circle cx="68.0" cy="78.3" r="2.9"/><circle cx="60.4" cy="81.9" r="2.9"/><circle cx="52.1" cy="83.4" r="2.9"/><circle cx="43.7" cy="82.9" r="2.9"/><circle cx="35.7" cy="80.3" r="2.9"/><circle cx="28.6" cy="75.8" r="2.9"/><circle cx="22.9" cy="69.7" r="2.9"/><circle cx="18.9" cy="62.3" r="2.9"/><circle cx="16.8" cy="54.2" r="2.9"/><circle cx="16.8" cy="45.8" r="2.9"/><circle cx="18.9" cy="37.7" r="2.9"/><circle cx="22.9" cy="30.3" r="2.9"/><circle cx="28.6" cy="24.2" r="2.9"/><circle cx="35.7" cy="19.7" r="2.9"/><circle cx="43.7" cy="17.1" r="2.9"/><circle cx="52.1" cy="16.6" r="2.9"/><circle cx="60.4" cy="18.1" r="2.9"/><circle cx="68.0" cy="21.7" r="2.9"/><circle cx="74.4" cy="27.1" r="2.9"/><circle cx="79.4" cy="33.9" r="2.9"/><circle cx="82.4" cy="41.7" r="2.9"/><circle cx="91.0" cy="50.0" r="2.3"/><circle cx="90.2" cy="58.0" r="2.3"/><circle cx="87.9" cy="65.7" r="2.3"/><circle cx="84.1" cy="72.8" r="2.3"/><circle cx="79.0" cy="79.0" r="2.3"/><circle cx="72.8" cy="84.1" r="2.3"/><circle cx="65.7" cy="87.9" r="2.3"/><circle cx="58.0" cy="90.2" r="2.3"/><circle cx="50.0" cy="91.0" r="2.3"/><circle cx="42.0" cy="90.2" r="2.3"/><circle cx="34.3" cy="87.9" r="2.3"/><circle cx="27.2" cy="84.1" r="2.3"/><circle cx="21.0" cy="79.0" r="2.3"/><circle cx="15.9" cy="72.8" r="2.3"/><circle cx="12.1" cy="65.7" r="2.3"/><circle cx="9.8" cy="58.0" r="2.3"/><circle cx="9.0" cy="50.0" r="2.3"/><circle cx="9.8" cy="42.0" r="2.3"/><circle cx="12.1" cy="34.3" r="2.3"/><circle cx="15.9" cy="27.2" r="2.3"/><circle cx="21.0" cy="21.0" r="2.3"/><circle cx="27.2" cy="15.9" r="2.3"/><circle cx="34.3" cy="12.1" r="2.3"/><circle cx="42.0" cy="9.8" r="2.3"/><circle cx="50.0" cy="9.0" r="2.3"/><circle cx="58.0" cy="9.8" r="2.3"/><circle cx="65.7" cy="12.1" r="2.3"/><circle cx="72.8" cy="15.9" r="2.3"/><circle cx="79.0" cy="21.0" r="2.3"/><circle cx="84.1" cy="27.2" r="2.3"/><circle cx="87.9" cy="34.3" r="2.3"/><circle cx="90.2" cy="42.0" r="2.3"/><circle cx="97.0" cy="50.0" r="1.6"/><circle cx="96.4" cy="57.4" r="1.6"/><circle cx="94.7" cy="64.5" r="1.6"/><circle cx="91.9" cy="71.3" r="1.6"/><circle cx="88.0" cy="77.6" r="1.6"/><circle cx="83.2" cy="83.2" r="1.6"/><circle cx="77.6" cy="88.0" r="1.6"/><circle cx="71.3" cy="91.9" r="1.6"/><circle cx="64.5" cy="94.7" r="1.6"/><circle cx="57.4" cy="96.4" r="1.6"/><circle cx="50.0" cy="97.0" r="1.6"/><circle cx="42.6" cy="96.4" r="1.6"/><circle cx="35.5" cy="94.7" r="1.6"/><circle cx="28.7" cy="91.9" r="1.6"/><circle cx="22.4" cy="88.0" r="1.6"/><circle cx="16.8" cy="83.2" r="1.6"/><circle cx="12.0" cy="77.6" r="1.6"/><circle cx="8.1" cy="71.3" r="1.6"/><circle cx="5.3" cy="64.5" r="1.6"/><circle cx="3.6" cy="57.4" r="1.6"/><circle cx="3.0" cy="50.0" r="1.6"/><circle cx="3.6" cy="42.6" r="1.6"/><circle cx="5.3" cy="35.5" r="1.6"/><circle cx="8.1" cy="28.7" r="1.6"/><circle cx="12.0" cy="22.4" r="1.6"/><circle cx="16.8" cy="16.8" r="1.6"/><circle cx="22.4" cy="12.0" r="1.6"/><circle cx="28.7" cy="8.1" r="1.6"/><circle cx="35.5" cy="5.3" r="1.6"/><circle cx="42.6" cy="3.6" r="1.6"/><circle cx="50.0" cy="3.0" r="1.6"/><circle cx="57.4" cy="3.6" r="1.6"/><circle cx="64.5" cy="5.3" r="1.6"/><circle cx="71.3" cy="8.1" r="1.6"/><circle cx="77.6" cy="12.0" r="1.6"/><circle cx="83.2" cy="16.8" r="1.6"/><circle cx="88.0" cy="22.4" r="1.6"/><circle cx="91.9" cy="28.7" r="1.6"/><circle cx="94.7" cy="35.5" r="1.6"/><circle cx="96.4" cy="42.6" r="1.6"/></svg><svg class="mac" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 9h18v20H7z" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><path d="M4 7h24M12 4h8M12 13v12M16 13v12M20 13v12" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>
+    <span></span>
+  </button>
+
+  <section id="player" aria-label="Player">
+    <div id="sleeve"><div id="disc"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="var(--ink)"/><g fill="none" stroke="var(--desk)" stroke-width=".7"><circle cx="50" cy="50" r="45"/><circle cx="50" cy="50" r="39"/><circle cx="50" cy="50" r="33"/><circle cx="50" cy="50" r="27"/></g><path d="M50 50 85 20A46 46 0 0 1 95 40Z" fill="var(--paper)" opacity=".35"/><path d="M50 50 15 80A46 46 0 0 1 5 60Z" fill="var(--paper)" opacity=".35"/><circle cx="50" cy="50" r="19" fill="var(--sun)"/><path d="M50 31a19 19 0 0 1 0 38z" fill="var(--paper)"/><circle cx="50" cy="50" r="2.6" fill="var(--ink)"/></svg></div><div id="stage">
+      <canvas width="172" height="172" aria-hidden="true"></canvas>
+      <input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Position in the preview" disabled>
+    </div></div>
+    <i></i>
+    <div id="about">
+      <div id="words"><p id="title"></p><p id="artist"></p><p id="why"></p></div>
+      <div class="row">
+        <button class="button" data-do="toss">Toss</button>
+        <button class="button" id="play" data-do="play">Play</button>
+        <button class="button" data-do="keep">Keep</button>
+      </div>
+      <div id="store">
+        <a id="open" target="_blank" rel="noreferrer"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/badge/en-us" width="124" height="36" loading="lazy" alt="Listen on Apple Music" referrerpolicy="no-referrer"></a>
+        <p>Previews provided courtesy of iTunes</p>
+      </div>
+    </div>
+  </section>
+
+  <button class="icon" id="keep-icon" aria-expanded="false" data-do="keepers">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="currentColor"/><g fill="none" stroke="var(--desk)" stroke-width="1.6"><circle cx="50" cy="50" r="40"/><circle cx="50" cy="50" r="32"/></g><circle cx="50" cy="50" r="16" fill="var(--sun)"/><circle cx="50" cy="50" r="4" fill="var(--ink)"/></svg><svg class="mac" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 8h10l3 3h15v17H2z" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><path d="M2 14h28" stroke="var(--ink)" stroke-width="2"/></svg>
+    <span></span>
+  </button>
+
+  <section class="pile" id="keepers" aria-labelledby="keepers-title" hidden>
+    <div><h2 id="keepers-title">Keepers</h2><button class="button" data-do="keepers" aria-label="Close Keepers">Close</button></div>
+    <p>Songs you keep are saved here.</p>
+    <ul></ul>
+    <footer><a class="button" id="csv">Save as CSV</a></footer>
+  </section>
+  <section class="pile" id="tossed" aria-labelledby="tossed-title" hidden>
+    <div><h2 id="tossed-title">Tossed</h2><button class="button" data-do="tossed" aria-label="Close Tossed">Close</button></div>
+    <p>Songs you toss are saved here. Your next list will have fewer like them.</p>
+    <ul></ul>
+  </section>
+</main>
+
+<section id="picks" aria-labelledby="picks-title">
+  <ul id="grid"></ul>
+  <div id="done" hidden>
+    <p>You sorted every song. Your next list will use what you kept and tossed.</p>
+    <button class="button" data-do="keepers">Open Keepers</button>
+  </div>
+  <div id="front"><h2 id="picks-title"></h2></div>
+</section>
+<p id="alert" role="alert" hidden></p>
+
+<script type="application/json" nonce="NONCE" id="data">DATA</script>
+<!--WEB-->
+<script nonce="NONCE">
+const $ = selector => document.querySelector(selector);
+const data = JSON.parse($('#data').textContent), songs = data.songs;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let INK, PAPER;
+function inks() {
+  [INK, PAPER] = ['--ink', '--paper'].map(name => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+    c.fillStyle = getComputedStyle(document.body).getPropertyValue(name);
+    c.fillRect(0, 0, 1, 1);
+    return c.getImageData(0, 0, 1, 1).data;
+  });
+}
+inks();
+// Remembered choices. Cookies, because the app's port changes each time; the web version's frame may only allow localStorage.
+const remember = (name, on) => {
+  try { document.cookie = `${name}=${on ? 1 : ''}; max-age=31536000; samesite=strict`; } catch { /* Not allowed here. */ }
+  try { localStorage[name] = on ? 1 : ''; } catch { /* Not allowed here. */ }
+};
+const remembered = name => {
+  try { if (document.cookie.includes(`${name}=1`)) return true; } catch { /* Not allowed here. */ }
+  try { return data.online && localStorage[name] === '1'; } catch { return false; }
+};
+
+// The desktop is a huge record printed in halftone dots.
+const desk = $('#desk');
+function rings(reach = Infinity) {
+  const w = desk.width = innerWidth, h = desk.height = innerHeight, c = desk.getContext('2d');
+  c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--dot');
+  for (let y = 0, odd = 0; y < h + 12; y += 11, odd ^= 1) for (let x = odd * 6.5; x < w + 12; x += 13) {
+    const far = Math.hypot(x - w / 2, y - h * .42), size = (3.6 + 3 * Math.sin(far / 34)) * Math.min(1, (reach - far) / 160);
+    if (size > 0) { c.beginPath(); c.arc(x, y, size, 0, 7); c.fill(); }
+  }
+}
+new ResizeObserver(() => rings()).observe(document.documentElement);
+
+/* ---- 1-bit pictures ---- */
+// Atkinson dithering, the method early Mac software used to turn photos into black and white.
+function dither(image, size) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  const c = canvas.getContext('2d', { willReadFrequently: true });
+  c.drawImage(image, 0, 0, size, size);
+  const out = c.getImageData(0, 0, size, size), px = out.data, grey = new Float32Array(size * size);
+  let low = 255, high = 0;
+  for (let i = 0; i < grey.length; i++) {
+    grey[i] = px[i * 4] * .3 + px[i * 4 + 1] * .59 + px[i * 4 + 2] * .11;
+    low = Math.min(low, grey[i]); high = Math.max(high, grey[i]);
+  }
+  const range = Math.max(high - low, 40);
+  for (let i = 0; i < grey.length; i++) grey[i] = (grey[i] - low) / range * 255;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x, light = grey[i] > 127, spread = (grey[i] - (light ? 255 : 0)) / 8;
+    for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]])
+      if (x + dx >= 0 && x + dx < size && y + dy < size) grey[i + dy * size + dx] += spread;
+    px.set(light ? PAPER : INK, i * 4);
+  }
+  return out;
+}
+// Songs without a cover get a small pattern made from their name.
+function pattern(song) {
+  let seed = [...song.artist + song.title].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(), 16777619), 2166136261);
+  const canvas = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }), c = canvas.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 8, 8); c.fillStyle = '#000';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) {
+    seed = Math.imul(seed ^ seed >>> 13, 1540483477);
+    if (seed >>> 28 > 8) { c.fillRect(x, y, 1, 1); c.fillRect(7 - x, y, 1, 1); }
+  }
+  const big = Object.assign(document.createElement('canvas'), { width: 192, height: 192 }), b = big.getContext('2d');
+  b.imageSmoothingEnabled = false; b.drawImage(canvas, 0, 0, 192, 192);
+  return big;
+}
+function cover(song) {
+  const box = document.createElement('span'), canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+  box.className = 'cover';
+  box.append(canvas);
+  song.small ??= dither(song.image || pattern(song), 128);
+  canvas.getContext('2d').putImageData(song.small, 0, 0);
+  if (song.image) box.append(Object.assign(new Image(), { src: song.image.src, alt: '', draggable: false }));
+  return box;
+}
+
+/* ---- Player: the cover gains color as the preview plays ---- */
+const audio = new Audio(), seek = $('#seek'), stage = $('#stage canvas'), pen = stage.getContext('2d');
+const SIZE = 172, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+let current = null, wanted = false, last = null, swept = null;
+const layer = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
+
+function paint() {
+  if (!current) return;
+  current.big ??= dither(current.image || pattern(current), SIZE);
+  const done = swept ?? (audio.duration && current.preview ? audio.currentTime / audio.duration : 0);
+  const image = new ImageData(new Uint8ClampedArray(current.big.data), SIZE, SIZE);
+  if (current.image && done) {
+    // The edge between color and 1-bit breaks up into dots.
+    const edge = done * 1.24 - .12;
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++)
+      if (x / SIZE + (BAYER[y % 4 * 4 + x % 4] / 16 - .5) * .24 < edge) image.data[(y * SIZE + x) * 4 + 3] = 0;
+  }
+  const scale = current.image && done ? 4 : 1;
+  if (stage.width !== SIZE * scale) stage.width = stage.height = SIZE * scale;
+  layer.getContext('2d').putImageData(image, 0, 0);
+  if (current.image) pen.drawImage(current.image, 0, 0, stage.width, stage.width);
+  pen.imageSmoothingEnabled = false;
+  pen.drawImage(layer, 0, 0, stage.width, stage.width);
+  pen.imageSmoothingEnabled = true;
+  if (document.activeElement !== seek || !audio.paused) seek.value = done;
+  seek.ariaValueText = `${Math.round(audio.currentTime || 0)} seconds`;
+}
+let repaint = paint;
+function tick() { paint(); if (!audio.paused) setTimeout(() => requestAnimationFrame(tick), calm.matches ? 1000 : 60); }
+
+// Scrolls the crate to a song. Uses layout positions, so a record that is still moving into place doesn't throw it off.
+function reveal(song, behavior = 'auto') {
+  const grid = $('#grid'), item = song.button?.parentElement;
+  if (!item) return;
+  const top = item.offsetTop - grid.offsetTop, below = top + item.offsetHeight - grid.clientHeight;
+  const rows = getComputedStyle(grid).display === 'grid';
+  grid.scrollTo({ behavior, left: rows ? 0 : item.offsetLeft - grid.offsetLeft - (grid.clientWidth - item.offsetWidth) / 2,
+    top: rows ? Math.min(Math.max(grid.scrollTop, below + 12), Math.max(0, top - 12)) : 0 });
+}
+function select(song, play = wanted) {
+  if (!song) return;
+  if (document.activeElement.closest('.song')) song.button?.focus({ preventScroll: true });
+  if (song !== current) { audio.pause(); audio.removeAttribute('src'); }
+  current = song; wanted = play;
+  $('#title').textContent = song.title;
+  $('#artist').textContent = song.artist;
+  $('#why').textContent = song.note || (song.why?.length ? `Because you play ${song.why.join(' and ')}` : '');
+  $('#open').href = song.link;
+  for (const s of songs) s.button?.setAttribute('aria-current', s === song);
+  reveal(song, calm.matches ? 'auto' : 'smooth');
+  if (!song.looked) { queue.unshift(song); look(); }
+  load();
+}
+function load() {
+  const song = current;
+  if (song.preview && !audio.src) audio.src = song.preview;
+  if (song.preview && wanted) audio.play().catch(() => { wanted = false; controls(); });
+  controls(); paint();
+}
+function controls() {
+  const ready = !!current.preview;
+  $('#play').disabled = !ready && !!current.looked;
+  $('#play').textContent = wanted && (ready || !current.looked) ? 'Pause' : 'Play';
+  $('#play').title = $('#play').disabled ? 'Apple has no preview of this song' : '';
+  seek.disabled = !ready;
+  document.body.classList.toggle('playing', wanted && ready);
+}
+audio.onplay = () => {
+  tick();
+  if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: current.title, artist: current.artist });
+};
+audio.onloadedmetadata = audio.onseeked = paint;
+audio.onended = () => {
+  const list = open(), next = list.slice(list.indexOf(current) + 1).find(song => !song.looked || song.preview);
+  if (next) select(next); else { wanted = false; controls(); }
+};
+audio.onerror = () => { if (audio.src) { current.preview = null; controls(); } };
+seek.oninput = () => { if (audio.duration) { audio.currentTime = seek.value * audio.duration; paint(); } };
+
+/* ---- Covers and previews arrive a few seconds apart, because Apple limits how fast we may ask ---- */
+const queue = [...songs].sort((a, b) => b.known - a.known);
+let looking = false;
+async function look() {
+  if (looking) return;
+  looking = true;
+  for (let song; song = queue.shift();) {
+    if (song.looked) continue;
+    try {
+      const answer = await fetch(`media?week=${data.week}&song=${encodeURIComponent(song.id)}`);
+      const found = answer.ok && await answer.json();
+      if (found) {
+        song.preview = found.preview; song.link = found.link || song.link;
+        if (found.cover) {
+          const image = Object.assign(new Image(), { crossOrigin: 'anonymous', src: found.cover });
+          await image.decode().then(() => { song.image = image; song.small = song.big = null; }, () => {});
+        }
+      }
+    } catch { /* The song keeps its pattern and its link. */ }
+    song.looked = true;
+    song.button?.querySelector('.cover').replaceWith(cover(song));
+    if (song.vote) piles();
+    if (song === current) { $('#open').href = song.link; load(); }
+  }
+  looking = false;
+}
+
+/* ---- Sorting ---- */
+const open = () => songs.filter(s => !s.vote);
+function step(by) {
+  const list = open(), at = list.indexOf(current);
+  if (!list.length) return;
+  if (at < 0) return select(list[0]);
+  if (at + by >= list.length || at + by < 0) { wanted = false; audio.pause(); return controls(); }
+  select(list[at + by]);
+}
+async function vote(song, value, from) {
+  if (!songs.includes(song) || song.vote === value) return;
+  const before = song.vote, list = open(), next = list[list.indexOf(song) + 1] || list[list.indexOf(song) - 1];
+  const focused = document.activeElement === song.button, sorting = document.activeElement.closest('.row');
+  from ??= song.button || $('#stage');
+  const start = from.getBoundingClientRect();
+  song.vote = value;
+  render();
+  if (value) fly(start, $(`#${value}-icon svg${document.body.classList.contains('classic') ? '.mac' : ''}`).getBoundingClientRect());
+  if (value && song === current && next) select(next);
+  if (value && (focused || sorting && !next)) (next?.button || $('#done button')).focus({ preventScroll: true });
+  if (value && !next) { wanted = false; audio.pause(); controls(); }
+  if (!value) select(song, false);
+  last = value ? song : null;
+  $('#undo').disabled = !last;
+  try {
+    await save(song, value);
+    $('#alert').hidden = true;
+  } catch {
+    song.vote = before; render();
+    $('#alert').textContent = 'That wasn\'t saved. Open Halftune again, then use the page it opens.';
+    $('#alert').hidden = false;
+  }
+}
+
+async function save(song, value) {
+  const answer = await fetch('vote', { method: 'POST', body: JSON.stringify({ week: data.week, song: song.id, vote: value }) });
+  if (!answer.ok) throw 0;
+}
+
+// The record flies to where it was dropped.
+function fly(from, to) {
+  if (calm.matches) return;
+  if (document.body.classList.contains('classic')) {  // outlines that fly between two places, as on early Macs
+    for (let i = 0; i < 7; i++) {
+      const box = Object.assign(document.createElement('div'), { className: 'ghost' });
+      box.style.border = '2px solid';
+      document.body.append(box);
+      const edge = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      box.animate([edge(from), edge(to)], { duration: 260, delay: i * 28, easing: 'steps(9)', fill: 'backwards' }).finished.finally(() => box.remove());
+    }
+    return;
+  }
+  const ghost = $('#disc svg').cloneNode(true), size = Math.min(from.width, from.height, 260);
+  const frame = (r, side) => ({ left: `${r.left + (r.width - side) / 2}px`, top: `${r.top + (r.height - side) / 2}px`, width: `${side}px`, height: `${side}px` });
+  ghost.classList.add('ghost');
+  document.body.append(ghost);
+  ghost.animate([{ ...frame(from, size), rotate: '0turn' }, { ...frame(to, to.width), rotate: '1.5turn' }], { duration: 420, easing: 'cubic-bezier(.5, 0, .3, 1)' })
+    .finished.finally(() => ghost.remove());
+}
+
+/* ---- Drawing the lists ---- */
+function render() {
+  const list = open(), focused = document.activeElement;
+  $('#grid').replaceChildren(...list.map(song => {
+    if (!song.button) {
+      song.button = Object.assign(document.createElement('button'), { className: 'song', ariaLabel: `${song.title} by ${song.artist}` });
+      song.button.dataset.title = song.title;
+      song.button.append(cover(song));
+      song.button.onpointerenter = song.button.onfocus = () => { $('#picks-title').textContent = song.button.ariaLabel; };
+      song.button.onpointerleave = song.button.onblur = () => { $('#picks-title').textContent = heading; };
+      song.button.onclick = () => { if (!song.dragged) song === current ? act.play() : select(song, true); };
+      song.button.onpointerdown = event => drag(event, song);
+    }
+    const item = document.createElement('li');
+    item.append(song.button);
+    return item;
+  }));
+  if (focused?.isConnected && focused.closest('#grid') && focused !== document.activeElement) focused.focus({ preventScroll: true });
+  $('#grid').hidden = !list.length;
+  $('#done').hidden = !!list.length || !songs.length;
+  for (const button of document.querySelectorAll('[data-do=keep], [data-do=toss]')) button.disabled = !list.length;
+  piles();
+}
+function piles() {
+  for (const [value, id, name] of [['keep', 'keepers', 'Keepers'], ['toss', 'tossed', 'Tossed']]) {
+    const list = songs.filter(s => s.vote === value);
+    $(`#${value}-icon span`).textContent = list.length ? `${name} ${list.length}` : name;
+    $(`#${id} p`).hidden = !!list.length;
+    if ($(`#${id} footer`)) $(`#${id} footer`).hidden = !list.length;
+    const inside = $(`#${id}`).contains(document.activeElement);
+    $(`#${id} ul`).replaceChildren(...list.map(song => {
+      const item = document.createElement('li'), text = document.createElement('div'), title = document.createElement('b');
+      title.textContent = song.title;
+      text.append(title, song.artist);
+      const back = Object.assign(document.createElement('button'), { className: 'button', textContent: 'Put back' });
+      back.ariaLabel = `Put back ${song.title}`;
+      back.onclick = () => vote(song, null);
+      item.append(cover(song), text, back);
+      return item;
+    }));
+    if (inside && !$(`#${id}`).contains(document.activeElement)) $(`#${id} button`).focus();
+  }
+}
+
+/* ---- Dragging songs ---- */
+function drag(event, song) {
+  song.dragged = false;
+  if (event.button || event.pointerType === 'touch') return;
+  let ghost, over;
+  const end = new AbortController(), { clientX, clientY } = event;
+  addEventListener('pointermove', move => {
+    if (!ghost && Math.hypot(move.clientX - clientX, move.clientY - clientY) < 6) return;
+    if (!ghost) {
+      song.dragged = true;
+      ghost = Object.assign(document.createElement('canvas'), { id: 'drag', width: 128, height: 128 });
+      ghost.getContext('2d').putImageData(song.small, 0, 0);
+      document.body.append(ghost);
+    }
+    ghost.style.left = move.clientX + 'px'; ghost.style.top = move.clientY + 'px';
+    over = document.elementFromPoint(move.clientX, move.clientY)?.closest('#keep-icon, #toss-icon, #keepers, #tossed');
+    for (const icon of document.querySelectorAll('.icon')) icon.classList.toggle('over', icon === over);
+  }, { signal: end.signal });
+  const stop = done => {
+    end.abort();
+    document.querySelector('.over')?.classList.remove('over');
+    if (ghost && done && over) vote(song, /^keep/.test(over.id) ? 'keep' : 'toss', ghost);
+    ghost?.remove();
+  };
+  addEventListener('pointerup', () => stop(true), { signal: end.signal });
+  addEventListener('pointercancel', () => stop(false), { signal: end.signal });
+}
+/* ---- Commands, shared by buttons, menus and keys ---- */
+function toggle(id) {
+  const pile = $(id), other = $(id === '#keepers' ? '#tossed' : '#keepers');
+  pile.hidden = !pile.hidden;
+  $('#keep-icon').ariaExpanded = !$('#keepers').hidden && id === '#keepers';
+  $('#toss-icon').ariaExpanded = !$('#tossed').hidden && id === '#tossed';
+  if (!pile.hidden) { other.hidden = true; pile.querySelector('button').focus(); } else $(id === '#keepers' ? '#keep-icon' : '#toss-icon').focus();
+}
+const act = {
+  play() {
+    if (wanted) { wanted = false; audio.pause(); controls(); } else { wanted = true; load(); }
+  },
+  next: () => step(1), previous: () => step(-1),
+  keep: () => current.vote || vote(current, 'keep'), toss: () => current.vote || vote(current, 'toss'),
+  classic() {
+    const on = document.body.classList.toggle('classic');
+    $('#classic').ariaChecked = on;
+    remember('classic', on);
+    inks();
+    for (const song of songs) { song.small = song.big = null; song.button?.querySelector('.cover').replaceWith(cover(song)); }
+    piles();
+    if (current) { current.big = null; repaint(); }
+    if (current) reveal(current);
+  },
+  undo: () => last && vote(last, null),
+  keepers: () => toggle('#keepers'), tossed: () => toggle('#tossed'),
+  color() {
+    const on = document.body.classList.toggle('color');
+    $('#color').ariaChecked = on;
+    remember('color', on);
+  },
+};
+addEventListener('pointerdown', () => { $('#alert').hidden = true; });
+const closeMenus = except => { for (const menu of document.querySelectorAll('details[open]')) if (menu !== except) menu.open = false; };
+addEventListener('click', event => {
+  closeMenus(event.target.closest('details'));
+  const button = event.target.closest('[data-do]');
+  if (button) {
+    if (button.closest('.menu')) button.closest('details').querySelector('summary').focus();
+    act[button.dataset.do](); closeMenus();
+  }
+});
+for (const menu of document.querySelectorAll('details'))
+  menu.onpointerenter = () => { if (document.querySelector('details[open]')) { closeMenus(menu); menu.open = true; } };
+const keys = { ' ': 'play', ArrowRight: 'next', ArrowLeft: 'previous', k: 'keep', t: 'toss', z: 'undo', c: 'color' };
+addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    const menu = document.querySelector('details[open] summary'), pile = document.querySelector('.pile:not([hidden])');
+    if (menu) { closeMenus(); menu.focus(); } else if (pile) toggle(`#${pile.id}`);
+    return;
+  }
+  if (event.target.matches('textarea, [type=text]')) return;
+  const name = keys[event.key] || keys[event.key.toLowerCase()];
+  if (!name || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === ' ' && event.target.closest('button, a, summary')) return;
+  if (event.key.startsWith('Arrow') && event.target.type === 'range') return;
+  event.preventDefault();
+  if (event.repeat && !event.key.startsWith('Arrow')) return;
+  act[name]();
+});
+
+/* ---- Inside the Mac app ---- */
+const app = window.webkit?.messageHandlers?.app;
+$('#app').hidden = !app;
+for (const button of document.querySelectorAll('[data-app]')) button.onclick = () => { app.postMessage(button.dataset.app); closeMenus(); };
+function appState(state) {
+  $('[data-app=window]').textContent = state.window ? 'Move to the menu bar' : 'Open in a window';
+  $('#login').ariaChecked = state.login;
+}
+// Media keys and the Mac's Now Playing controls.
+if (navigator.mediaSession) for (const [key, name] of [['play', 'play'], ['pause', 'play'], ['nexttrack', 'next'], ['previoustrack', 'previous']])
+  navigator.mediaSession.setActionHandler(key, act[name]);
+
+const day = week => new Date(week + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+let heading = data.online ? '' : `New songs for ${day(data.week)}`;
+$('#picks-title').textContent = heading;
+$('#grid').addEventListener('wheel', event => { if (!event.deltaX) $('#grid').scrollLeft += event.deltaY; }, { passive: true });
+$('#csv').href = `keepers.csv?week=${data.week}`;
+$('#weeks').hidden = data.weeks.length < 2;
+$('#weeks .menu').append(...data.weeks.map(week => {
+  const link = Object.assign(document.createElement('a'), { href: `?week=${week}`, textContent: day(week) });
+  if (week === data.week) link.ariaCurrent = 'page';
+  return link;
+}));
+if (remembered('color')) act.color();
+if (remembered('classic')) act.classic();
+if (data.online) online();
+else {
+  render();
+  select(open()[0] || songs[0], false);
+  look();
+}
+
+</script>
+</html>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#ff9fbe"/>
+<g transform="translate(-114 -120) scale(.85)">
+<g fill="#1c2aa8"><path d="M512 212a300 300 0 0 0 0 600z"/>
+<circle cx="537" cy="262" r="24.2"/>
+<circle cx="587" cy="262" r="21.6"/>
+<circle cx="637" cy="262" r="19.0"/>
+<circle cx="537" cy="312" r="24.2"/>
+<circle cx="587" cy="312" r="21.6"/>
+<circle cx="637" cy="312" r="19.0"/>
+<circle cx="687" cy="312" r="16.5"/>
+<circle cx="537" cy="362" r="24.2"/>
+<circle cx="587" cy="362" r="21.6"/>
+<circle cx="637" cy="362" r="19.0"/>
+<circle cx="687" cy="362" r="16.5"/>
+<circle cx="737" cy="362" r="13.9"/>
+<circle cx="587" cy="412" r="21.6"/>
+<circle cx="637" cy="412" r="19.0"/>
+<circle cx="687" cy="412" r="16.5"/>
+<circle cx="737" cy="412" r="13.9"/>
+<circle cx="637" cy="462" r="19.0"/>
+<circle cx="687" cy="462" r="16.5"/>
+<circle cx="737" cy="462" r="13.9"/>
+<circle cx="787" cy="462" r="11.3"/>
+<circle cx="637" cy="512" r="19.0"/>
+<circle cx="687" cy="512" r="16.5"/>
+<circle cx="737" cy="512" r="13.9"/>
+<circle cx="787" cy="512" r="11.3"/>
+<circle cx="637" cy="562" r="19.0"/>
+<circle cx="687" cy="562" r="16.5"/>
+<circle cx="737" cy="562" r="13.9"/>
+<circle cx="787" cy="562" r="11.3"/>
+<circle cx="587" cy="612" r="21.6"/>
+<circle cx="637" cy="612" r="19.0"/>
+<circle cx="687" cy="612" r="16.5"/>
+<circle cx="737" cy="612" r="13.9"/>
+<circle cx="537" cy="662" r="24.2"/>
+<circle cx="587" cy="662" r="21.6"/>
+<circle cx="637" cy="662" r="19.0"/>
+<circle cx="687" cy="662" r="16.5"/>
+<circle cx="737" cy="662" r="13.9"/>
+<circle cx="537" cy="712" r="24.2"/>
+<circle cx="587" cy="712" r="21.6"/>
+<circle cx="637" cy="712" r="19.0"/>
+<circle cx="687" cy="712" r="16.5"/>
+<circle cx="537" cy="762" r="24.2"/>
+<circle cx="587" cy="762" r="21.6"/>
+<circle cx="637" cy="762" r="19.0"/></g>
+<g fill="none" stroke="#ff9fbe" stroke-width="10"><path d="M512 262a250 250 0 0 0 0 500M512 312a200 200 0 0 0 0 400"/></g>
+<circle cx="512" cy="512" r="104" fill="#fff7f3"/><path d="M512 408a104 104 0 0 0 0 208z" fill="#ffd83d"/>
+<circle cx="512" cy="512" r="104" fill="none" stroke="#1c2aa8" stroke-width="20"/><circle cx="512" cy="512" r="24" fill="#1c2aa8"/>
+</g>
+<text x="622" y="357" font-family="Futura, Jost, sans-serif" font-weight="700" font-size="116" letter-spacing="-2" fill="#1c2aa8">Halftune</text>
+</svg>

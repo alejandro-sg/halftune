@@ -1,0 +1,342 @@
+{
+ "edges": [
+  {
+   "mbid": "fern",
+   "name": "Fern",
+   "score": 90,
+   "seed": "Alder",
+   "seed_weight": 6.0
+  },
+  {
+   "mbid": "moss",
+   "name": "Moss",
+   "score": 60,
+   "seed": "Alder",
+   "seed_weight": 6.0
+  },
+  {
+   "mbid": "fern",
+   "name": "Fern",
+   "score": 40,
+   "seed": "Birch",
+   "seed_weight": 3.0
+  },
+  {
+   "mbid": "reed",
+   "name": "Reed",
+   "score": 70,
+   "seed": "Birch",
+   "seed_weight": 3.0
+  },
+  {
+   "mbid": "known-band",
+   "name": "Known Band",
+   "score": 80,
+   "seed": "Birch",
+   "seed_weight": 3.0
+  },
+  {
+   "mbid": "cedar",
+   "name": "Cedar",
+   "score": 50,
+   "seed": "Alder",
+   "seed_weight": 6.0
+  }
+ ],
+ "library": [
+  {
+   "added": null,
+   "album": "",
+   "artist": "Alder",
+   "favorite": true,
+   "id": "0",
+   "last_played": 1799740800,
+   "length": 200,
+   "plays": 12,
+   "skips": 0,
+   "title": "One"
+  },
+  {
+   "added": null,
+   "album": "",
+   "artist": "Alder",
+   "favorite": false,
+   "id": "1",
+   "last_played": 1796544000,
+   "length": 200,
+   "plays": 4,
+   "skips": 1,
+   "title": "Two"
+  },
+  {
+   "added": null,
+   "album": "",
+   "artist": "Birch",
+   "favorite": false,
+   "id": "2",
+   "last_played": 1799136000,
+   "length": 200,
+   "plays": 8,
+   "skips": 0,
+   "title": "Three"
+  },
+  {
+   "added": null,
+   "album": "",
+   "artist": "Cedar",
+   "favorite": false,
+   "id": "3",
+   "last_played": 1799568000,
+   "length": 200,
+   "plays": 2,
+   "skips": 6,
+   "title": "Four"
+  },
+  {
+   "added": null,
+   "album": "",
+   "artist": "Known Band",
+   "favorite": false,
+   "id": "4",
+   "last_played": 1774080000,
+   "length": 200,
+   "plays": 1,
+   "skips": 0,
+   "title": "Owned"
+  }
+ ],
+ "now": 1800000000,
+ "past": [
+  {
+   "artist": "Fern",
+   "seeds": [
+    "Alder"
+   ],
+   "title": "Fern 1"
+  }
+ ],
+ "popularity": {
+  "cedar": 3000,
+  "fern": 5000,
+  "known-band": 4000,
+  "moss": 900,
+  "reed": 200000
+ },
+ "songs": [
+  {
+   "artist": "Fern",
+   "artist_mbids": [
+    "fern"
+   ],
+   "isrcs": [
+    "Xfern0"
+   ],
+   "length_ms": 200000,
+   "listeners": 800,
+   "mbid": "fern-0",
+   "similar": [],
+   "title": "Fern 0"
+  },
+  {
+   "artist": "Fern",
+   "artist_mbids": [
+    "fern"
+   ],
+   "isrcs": [
+    "Xfern1"
+   ],
+   "length_ms": 200000,
+   "listeners": 30000,
+   "mbid": "fern-1",
+   "similar": [],
+   "title": "Fern 1"
+  },
+  {
+   "artist": "Fern",
+   "artist_mbids": [
+    "fern"
+   ],
+   "isrcs": [
+    "Xfern2"
+   ],
+   "length_ms": 200000,
+   "listeners": 400000,
+   "mbid": "fern-2",
+   "similar": [],
+   "title": "Fern 2"
+  },
+  {
+   "artist": "Moss",
+   "artist_mbids": [
+    "moss"
+   ],
+   "isrcs": [
+    "Xmoss0"
+   ],
+   "length_ms": 60000,
+   "listeners": 800,
+   "mbid": "moss-0",
+   "similar": [],
+   "title": "Moss 0"
+  },
+  {
+   "artist": "Moss",
+   "artist_mbids": [
+    "moss"
+   ],
+   "isrcs": [
+    "Xmoss1"
+   ],
+   "length_ms": 200000,
+   "listeners": 30000,
+   "mbid": "moss-1",
+   "similar": [],
+   "title": "Moss 1"
+  },
+  {
+   "artist": "Moss",
+   "artist_mbids": [
+    "moss"
+   ],
+   "isrcs": [
+    "Xmoss2"
+   ],
+   "length_ms": 200000,
+   "listeners": 400000,
+   "mbid": "moss-2",
+   "similar": [],
+   "title": "Moss 2"
+  },
+  {
+   "artist": "Reed",
+   "artist_mbids": [
+    "reed"
+   ],
+   "isrcs": [
+    "Xreed0"
+   ],
+   "length_ms": 200000,
+   "listeners": 800,
+   "mbid": "reed-0",
+   "similar": [],
+   "title": "Reed 0"
+  },
+  {
+   "artist": "Reed",
+   "artist_mbids": [
+    "reed"
+   ],
+   "isrcs": [
+    "Xreed1"
+   ],
+   "length_ms": 200000,
+   "listeners": 30000,
+   "mbid": "reed-1",
+   "similar": [
+    {
+     "score": 0.8,
+     "seed": "Birch"
+    }
+   ],
+   "title": "Reed 1"
+  },
+  {
+   "artist": "Reed",
+   "artist_mbids": [
+    "reed"
+   ],
+   "isrcs": [
+    "Xreed2"
+   ],
+   "length_ms": 200000,
+   "listeners": 400000,
+   "mbid": "reed-2",
+   "similar": [],
+   "title": "Reed 2"
+  },
+  {
+   "artist": "Known Band",
+   "artist_mbids": [
+    "known-band"
+   ],
+   "isrcs": [
+    "Xknown-band0"
+   ],
+   "length_ms": 200000,
+   "listeners": 800,
+   "mbid": "known-band-0",
+   "similar": [],
+   "title": "Owned (Live)"
+  },
+  {
+   "artist": "Known Band",
+   "artist_mbids": [
+    "known-band"
+   ],
+   "isrcs": [
+    "Xknown-band1"
+   ],
+   "length_ms": 200000,
+   "listeners": 30000,
+   "mbid": "known-band-1",
+   "similar": [],
+   "title": "Known Band 1"
+  },
+  {
+   "artist": "Known Band",
+   "artist_mbids": [
+    "known-band"
+   ],
+   "isrcs": [
+    "Xknown-band2"
+   ],
+   "length_ms": 200000,
+   "listeners": 400000,
+   "mbid": "known-band-2",
+   "similar": [],
+   "title": "Known Band 2"
+  },
+  {
+   "artist": "Cedar",
+   "artist_mbids": [
+    "cedar"
+   ],
+   "isrcs": [
+    "Xcedar0"
+   ],
+   "length_ms": 200000,
+   "listeners": 800,
+   "mbid": "cedar-0",
+   "similar": [],
+   "title": "Cedar 0"
+  },
+  {
+   "artist": "Cedar",
+   "artist_mbids": [
+    "cedar"
+   ],
+   "isrcs": [
+    "Xcedar1"
+   ],
+   "length_ms": 200000,
+   "listeners": 30000,
+   "mbid": "cedar-1",
+   "similar": [],
+   "title": "Cedar 1"
+  },
+  {
+   "artist": "Cedar",
+   "artist_mbids": [
+    "cedar"
+   ],
+   "isrcs": [
+    "Xcedar2"
+   ],
+   "length_ms": 200000,
+   "listeners": 400000,
+   "mbid": "cedar-2",
+   "similar": [],
+   "title": "Cedar 2"
+  }
+ ]
+}

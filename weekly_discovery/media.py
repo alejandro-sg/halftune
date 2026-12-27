@@ -1,0 +1,67 @@
+"""Finds covers and 30-second previews in Apple's public catalog search. No key needed."""
+
+import difflib
+import re
+import subprocess
+import urllib.parse
+
+from . import net, rank
+
+URL = "https://itunes.apple.com"
+INTERVAL = 3.1  # Apple allows about 20 requests a minute
+HOSTS = {"cover": ".mzstatic.com", "preview": ".itunes.apple.com", "link": "music.apple.com"}
+
+
+def country():
+    """The Mac's region, since songs and previews differ between countries."""
+    result = subprocess.run(["defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True)
+    found = re.search(r"_([A-Z]{2})\b", result.stdout)
+    return found[1].lower() if found else "us"
+
+
+class Media:
+    def __init__(self, cache, url=URL, store=None):
+        self.cache, self.url, self.store = cache, url, store or country()
+
+    def find(self, track, tracks):
+        """{"cover", "preview", "link"} for a track, or None. `tracks` lets songs with known IDs share one request."""
+        by_id = self.cache.get_many(f"media id {self.store}", {t["apple_id"] for t in tracks if t.get("apple_id")},
+                                    self._by_id, 50)
+        found = by_id.get(track.get("apple_id"))
+        if found:
+            return found
+        return self.cache.get_many(f"media search {self.store}", {track["mbid"]},
+                                   lambda _: {track["mbid"]: self._search(track)}, 1)[track["mbid"]]
+
+    def _get(self, path, **query):
+        query = urllib.parse.urlencode({**query, "country": self.store})
+        return net.request(f"{self.url}/{path}?{query}", tries=2)["results"]
+
+    def _by_id(self, ids):
+        return {str(r["trackId"]): _media(r) for r in self._get("lookup", id=",".join(ids)) if r.get("trackId")}
+
+    def _search(self, track):
+        """The closest in length among the artist's songs with the same title, allowing for other edits of it."""
+        rows = self._get("search", term=f"{track['artist']} {track['title']}", entity="song", limit=25)
+        same = []
+        for i, row in enumerate(rows):
+            if not row.get("trackTimeMillis") or not rank.artist_keys(row["artistName"]) & rank.artist_keys(track["artist"]):
+                continue
+            difference = abs(row["trackTimeMillis"] - track["length_ms"])
+            ours, theirs = rank.key(track["title"]), rank.key(row["trackName"])
+            # Equal lengths vouch for small differences in spelling, such as "Pt. One" and "Pt. 1".
+            alike = difference < 2_000 and difflib.SequenceMatcher(None, ours, theirs).ratio() > 0.8
+            if alike or (ours == theirs and difference <= 30_000):
+                same.append((difference, i))
+        return _media(rows[min(same)[1]]) if same else None
+
+
+def _media(row):
+    found = {"cover": row.get("artworkUrl100", "").replace("/100x100bb", "/600x600bb"),
+             "preview": row.get("previewUrl", ""), "link": row.get("trackViewUrl", "")}
+    return {name: url if _trusted(url, HOSTS[name]) else None for name, url in found.items()}
+
+
+def _trusted(url, host):
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme == "https" and (parts.hostname or "").endswith(host)

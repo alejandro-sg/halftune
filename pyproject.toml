@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "halftune"
+version = "0.1.0"
+description = "A weekly list of songs you haven't heard, from your Apple Music library and open listening data."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+dependencies = []
+
+[project.scripts]
+halftune = "weekly_discovery.__main__:main"

@@ -1,0 +1,49 @@
+# Halftune
+
+Weekly list of songs that aren't in the user's Apple Music library. Python standard library only; keep it that way.
+
+- Tests: `python3 -m unittest discover -s tests -q`. They run offline against a local stand-in server.
+- `rank.py` is pure: no files, network or clock. `tests/fixtures/rank_expected.json` pins its output, so a port to another
+  language can be checked against it. Change it only when a ranking change is intended, and read the new list.
+- After a ranking change, run `python3 -m weekly_discovery evaluate`. It must beat popularity. Don't tune constants to it:
+  it rewards famous artists, and the point is unfamiliar ones.
+- `publish` is the only code that writes to Apple Music. It must always ask first, and must never retry the create call.
+- Never commit anything from `~/Library/Application Support/weekly-discovery/`: it is someone's listening history. Fixtures
+  use made-up artists.
+- For manual tests set `WEEKLY_DISCOVERY_DIR`, so the real history stays untouched.
+
+The page (`app.html`, served by `app.py`):
+
+- One file, no build step. Song names come from a public database, so only insert them with `textContent`.
+- Covers are 1-bit until played: the color edge is the progress bar. Keep new features inside that idea.
+- It uses fonts every Mac has. Don't add web fonts, Apple's logo or Apple's icons.
+- `.classic` on the body is the optional early Mac look. Check both looks, wide and at 390 px, after a change.
+- Votes live in `history.json` next to each pick, where `rank.py` learns from them.
+- Apple's search allows about 20 requests a minute. `media.INTERVAL` keeps to that.
+- Keep Apple's badge and the iTunes credit next to the player. Apple's terms require both. Never redraw, recolor or
+  save a copy of the badge.
+
+The web version (`web/online.html`, joined to `app.html` by `scripts/web_page.py`):
+
+- It must contain nobody's library, picks or votes, and must not ask Claude for anything until the person does. `SAMPLES` is a
+  hand-picked list across genres, not anyone's taste.
+- It must not contain Apple's covers or previews: we may link to them, not host them.
+- Its introduction and Crate menu link to the source code on GitHub. Change both by editing the link in `#intro`.
+
+The website (`docs/index.html`, served by GitHub Pages from `docs/` on `main`):
+
+- One file, no build step. Every section draws its picture with the same dots: add a function to `scenes` and name it in the
+  section's `data-scene`.
+- `docs/app.jpg` shows made-up reasons and drawn covers. Never replace it with someone's own list or with real album covers.
+- Check it wide, at 390 px, with reduced motion, and with JavaScript off.
+
+The Mac app (`mac/main.swift`) runs the bundled Python with `/usr/bin/python3`, which is 3.9, so keep the code working there.
+`--until-closed` stops the server when the app goes away. The product is called Halftune; the package, folder and data folder
+keep the name weekly-discovery, so existing lists and votes still load.
+
+ListenBrainz notes:
+
+- Its rule is one request per second. `net.Cache` enforces it.
+- `/popularity/top-recordings-for-artist` sometimes demands a token, so songs come from `/lb-radio/artist`. That one answers
+  with a random sample, which the 30-day cache keeps stable.
+- `labs.api.listenbrainz.org` is experimental. A list needs `acr-lookup` and `similar-artists`; the other two are optional.

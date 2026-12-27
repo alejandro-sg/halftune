@@ -1,0 +1,85 @@
+"""One polite HTTP client: HTTPS only, spaced requests, retries for reads, answers cached on disk."""
+
+import json
+import sqlite3
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+USER_AGENT = "halftune/0.1 (open source, personal use)"
+CACHE_DAYS = 30
+
+
+class NetError(Exception):
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect could carry the Authorization header to another host."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
+def request(url, body=None, headers=None, tries=4):
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" and parts.hostname != "127.0.0.1":
+        raise NetError(f"Refusing to use an address without HTTPS: {parts.hostname}")
+    data = json.dumps(body).encode() if body is not None else None
+    for attempt in range(tries):
+        req = urllib.request.Request(url, data, {"User-Agent": USER_AGENT, "Accept": "application/json",
+                                                 "Content-Type": "application/json", **(headers or {})})
+        try:
+            with _opener.open(req, timeout=60) as response:
+                return json.loads(response.read() or b"null")
+        except urllib.error.HTTPError as error:
+            problem = NetError(f"{parts.hostname} answered {error.code}", error.code)
+            if error.code != 429 and error.code < 500:
+                raise problem from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            problem = NetError(f"Could not reach {parts.hostname}: {getattr(error, 'reason', error)}")
+        except ValueError:
+            problem = NetError(f"{parts.hostname} sent an answer that isn't JSON")
+        if attempt + 1 < tries:
+            time.sleep(2 ** (attempt + 1))
+    raise problem from None
+
+
+class Cache:
+    """Remembers answers for 30 days, so a rebuild in the same week gives the same list and few requests."""
+
+    def __init__(self, path: Path, interval=1.05):
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)  # callers take turns
+        self.db.execute("create table if not exists answers (request text primary key, answer text, saved real)")
+        self.interval, self.last = interval, 0.0
+
+    def get_many(self, name, items, fetch, batch):
+        """Answers for each item. Asks only for the missing ones; fetch(batch) returns {item: answer}."""
+        found, missing, oldest = {}, [], time.time() - CACHE_DAYS * 86400
+        for item in sorted(items):
+            row = self.db.execute("select answer from answers where request = ? and saved > ?",
+                                  (json.dumps([name, item]), oldest)).fetchone()
+            if row:
+                found[item] = json.loads(row[0])
+            else:
+                missing.append(item)
+        for start in range(0, len(missing), batch):
+            part = missing[start:start + batch]
+            time.sleep(max(0, self.last + self.interval - time.monotonic()))
+            try:
+                answers = fetch(part)
+            finally:
+                self.last = time.monotonic()
+            self.db.executemany("insert or replace into answers values (?, ?, ?)", [
+                (json.dumps([name, item]), json.dumps(answers.get(item)), time.time()) for item in part])
+            self.db.commit()
+            found.update({item: answers.get(item) for item in part})
+        return found

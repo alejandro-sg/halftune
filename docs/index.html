@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halftune: 30 songs a week that aren't in your library</title>
+<meta name="description" content="Halftune learns from your Apple Music library and finds 30 songs a week that aren't in it. Free, open source, and it runs on your Mac.">
+<meta property="og:title" content="Halftune">
+<meta property="og:description" content="30 songs a week that aren't in your Apple Music library.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://alejandro-sg.github.io/halftune/">
+<meta property="og:image" content="https://alejandro-sg.github.io/halftune/thumbnail.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff9fbe">
+<link rel="icon" href="logo.svg">
+<link rel="canonical" href="https://alejandro-sg.github.io/halftune/">
+<style>
+/* Colors come from the app. Fonts ship with macOS and iOS, so the page downloads none. */
+:root {
+  --pink: #ff9fbe; --paper: #fff7f3; --ink: #1c2aa8; --sun: #ffd83d;
+  --display: Futura, Jost, "Century Gothic", system-ui, sans-serif;
+  --gutter: clamp(20px, 5vw, 80px);
+}
+* { box-sizing: border-box; margin: 0 }
+html { -webkit-text-size-adjust: 100%; background: var(--pink) }
+/* One ground and one text color for the whole page. Both change as each section arrives. */
+body { background: var(--pink); color: var(--ink); font: 500 1.125rem/1.55 "Avenir Next", Avenir, Jost, system-ui, sans-serif; transition: background-color .7s, color .4s }
+body[data-ground=sun] { background: var(--sun) }
+body[data-ground=paper] { background: var(--paper) }
+body[data-ground=ink] { background: var(--ink); color: var(--paper) }
+a { color: inherit; text-underline-offset: .2em }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
+h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.03em; line-height: 1; text-wrap: balance }
+h1 { font-size: clamp(2.9rem, 6.4vw, 6.4rem) }
+h2 { font-size: clamp(2.3rem, 4.6vw, 4.4rem) }
+
+header { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: 20px var(--gutter) }
+.name { display: flex; align-items: center; gap: 10px; font: 700 1.4rem var(--display) }
+.name svg { width: 30px; height: 30px }
+header a { padding-block: 10px; font-weight: 700 }
+
+/* The picture stays in place while the text scrolls past it. */
+#stage { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y }
+#stage canvas.grab { cursor: grab } #stage canvas.held { cursor: grabbing }
+#spin { position: absolute; right: var(--gutter); bottom: 24px; z-index: 3 }
+#spin[hidden] { display: none }
+
+main { position: relative; pointer-events: none }
+main :is(a, button, pre, p, h1, h2, li, dl) { pointer-events: auto }
+section { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 28px; padding: 96px var(--gutter) }
+section > * { width: min(100%, 37vw) }
+section + section, figure + section { margin-top: 30vh }
+.lead { font-size: 1.3rem; line-height: 1.45 }
+
+.button { width: auto; min-height: 50px; padding: 12px 26px; font: 700 1.05rem/1.2 var(--display); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 99px; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
+.button.main { background: var(--ink); color: var(--paper) }
+.button:hover { background: var(--sun); color: var(--ink) }
+[data-ground=sun] .button:hover { background: var(--pink) }
+
+#song strong { display: block; font: 700 1.6rem/1.2 var(--display) }
+#song { min-height: 8.6rem }
+.pair { display: flex; gap: 12px } .pair .button { flex: 1; max-width: 170px }
+#said { min-height: 3.2rem }
+
+ol { padding: 0; list-style: none; display: grid; gap: 22px }
+ol strong, dt { display: block; font: 700 1.3rem/1.25 var(--display) }
+dl { display: grid; gap: 22px } dd { margin: 0 }
+
+figure { width: min(1180px, 100% - 2 * var(--gutter)); margin: 24vh auto 0; color: var(--ink) }
+figure img { display: block; width: 100%; height: auto; border: 2px solid var(--ink); border-radius: 18px 18px 0 0 }
+figcaption { padding: 14px 20px; background: var(--paper); border: solid var(--ink); border-width: 0 2px 2px; border-radius: 0 0 18px 18px; pointer-events: auto }
+
+#install > * { width: min(100%, 39vw) }
+pre { padding: 22px 24px; font: 400 .875rem/1.8 Menlo, ui-monospace, monospace; color: var(--ink); background: var(--paper); border-radius: 18px; overflow-x: auto }
+#install code:not(pre code) { font: .92em Menlo, ui-monospace, monospace; white-space: nowrap }
+#install .button { width: auto; min-width: 190px; background: var(--sun); border-color: var(--sun) }
+#install .button:hover { background: var(--paper) }
+#install .button:focus-visible { outline-color: var(--paper) }
+footer { position: relative; padding: 28px var(--gutter); display: flex; flex-wrap: wrap; gap: 8px 32px; font-size: 1rem }
+
+@media (max-width: 860px) {
+  /* The picture takes the top of the screen and the text passes under it. */
+  #stage { height: 44vh; height: 44svh; margin-bottom: 0; z-index: 2; background: inherit }
+  #spin { right: 16px; bottom: 8px; min-height: 44px; padding: 8px 16px; font-size: .95rem }
+  body { font-size: 1.0625rem }
+  section { min-height: 60vh; justify-content: flex-start; gap: 22px; padding-block: 28px 40px }
+  section > *, #install > * { width: 100% }
+  section + section, figure + section { margin-top: 22vh }
+  figure { margin-top: 8vh }
+  section { scroll-margin-top: 44svh }
+  pre { padding: 18px }
+}
+@media (prefers-reduced-motion: reduce) { body { transition: none } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
+</style>
+<noscript><style>
+#stage { background: url(logo.svg) 88% 50% / min(46vw, 80vh) no-repeat } #spin, #song, .pair, #said, .copy { display: none }
+@media (max-width: 860px) { #stage { background-position: 50% 80%; background-size: 34svh } }
+</style></noscript>
+</head>
+<body>
+<header>
+  <span class="name"><svg viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d="M48 4a46 46 0 0 0 0 92V68a18 18 0 0 1 0-36z"/><circle cx="58" cy="15" r="7"/><circle cx="58" cy="85" r="7"/><circle cx="76" cy="27" r="6"/><circle cx="76" cy="73" r="6"/><circle cx="74" cy="50" r="6"/><circle cx="91" cy="50" r="4.5"/></svg>Halftune</span>
+  <a href="https://github.com/alejandro-sg/halftune">Source on GitHub</a>
+</header>
+
+<div id="stage"><canvas aria-hidden="true"></canvas><button class="button" id="spin" hidden>Pause motion</button></div>
+
+<main>
+  <section data-scene="record" data-ground="pink">
+    <h1>30 songs a week that aren't in your library</h1>
+    <p class="lead">Halftune learns from what you play in Apple Music, then finds songs you don't have.</p>
+    <a class="button main" href="#install">Install Halftune</a>
+    <p>Free and open source. macOS 14 or later.</p>
+  </section>
+
+  <section data-scene="cover" data-ground="sun">
+    <h2>Keep it or toss it</h2>
+    <p>Hear 30 seconds of each song and choose. Try it with a few samples.</p>
+    <p id="song" aria-live="polite"></p>
+    <div class="pair"><button class="button" data-vote="toss">Toss</button><button class="button" data-vote="keep">Keep</button></div>
+    <p id="said" role="status"></p>
+  </section>
+
+  <figure>
+    <img src="app.jpg" width="1280" height="800" loading="lazy" alt="The Halftune window: a record half out of its sleeve, the song's name with Toss, Pause and Keep buttons, and a crate of covers below">
+    <figcaption>A cover gains color as its song plays. These covers were drawn for this page; Halftune shows the real ones.</figcaption>
+  </figure>
+
+  <section data-scene="map" data-ground="paper">
+    <h2>How it picks songs</h2>
+    <ol>
+      <li><strong>It reads your Music library</strong>What you play, favorite and skip shows which artists matter to you.</li>
+      <li><strong>It looks at other listeners</strong>ListenBrainz, a public database, shows who else is played by people who play your artists.</li>
+      <li><strong>It removes what you have</strong>30 songs are left, each with the reason it was picked.</li>
+    </ol>
+  </section>
+
+  <section data-scene="mac" data-ground="pink">
+    <h2>Your listening stays on your Mac</h2>
+    <dl>
+      <div><dt>Never sent</dt><dd>Play counts, skips, dates, and what you keep or toss.</dd></div>
+      <div><dt>Sent to ListenBrainz</dt><dd>The names of about 40 artists and 160 songs you like, without your name or an account.</dd></div>
+      <div><dt>Sent to Apple</dt><dd>The names of the picks, to get covers and previews.</dd></div>
+    </dl>
+  </section>
+
+  <section id="install" data-scene="record" data-ground="ink">
+    <h2>Install Halftune</h2>
+    <pre tabindex="0" aria-label="Install commands"><code id="commands">git clone https://github.com/alejandro-sg/halftune.git
+cd halftune
+scripts/install-app.sh</code></pre>
+    <button class="button copy">Copy commands</button>
+    <p>You need Apple's Command Line Tools. If you don't have them, run <code>xcode-select --install</code> first.</p>
+    <p>Then click the record in the menu bar and let Halftune read Music. The first list takes about three minutes.</p>
+  </section>
+</main>
+
+<footer>
+  <span>MIT License</span>
+  <span>Previews provided courtesy of iTunes</span>
+  <span>Not affiliated with Apple or ListenBrainz</span>
+</footer>
+
+<script>
+/* The whole page shares one halftone picture. A scene says how dark each dot is; when a section arrives, a sweep redraws
+   the dots into its scene. Drag the record to spin it. */
+const $ = s => document.querySelector(s), stage = $('#stage'), canvas = $('canvas'), pen = canvas.getContext('2d')
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 860px)')
+const PINK = [255, 159, 190], PAPER = [255, 247, 243], INK = [28, 42, 168]
+const DOTS = { pink: INK, sun: INK, paper: INK, ink: PINK }
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k
+const ease = k => k * k * (3 - 2 * k), far = (u, v, x, y) => Math.hypot(u - x, v - y)
+const inside = (u, v, x, y, w, h) => Math.abs(u - x) < w && Math.abs(v - y) < h
+
+/* ---- Scenes: how dark the picture is at (u, v), where the picture spans -1 to 1 ---- */
+const COVERS = [
+  (u, v) => {  // a ball on stripes
+    const d = far(u, v, .05, .02)
+    return d < .52 ? clamp(.12 + far(u, v, -.16, -.2) * 1.05) : Math.sin((u * .8 + v) * 11) > 0 ? .95 : .1
+  },
+  (u, v) => {  // hills under a sun
+    if (v > .5 + Math.sin(u * 4 + 2) * .12) return 1
+    if (v > .18 + Math.sin(u * 3.2) * .16) return .55
+    return far(u, v, .3, -.32) < .3 ? .02 : .42 - (v + .9) * .22
+  },
+  (u, v) => {  // arches
+    const x = ((u + .9) % .9) - .45, d = v < 0 ? Math.hypot(x, v) : Math.abs(x)
+    return d < .44 ? Math.floor(d / .088) % 2 ? .08 : 1 : .2
+  },
+  (u, v) => Math.floor(far(u, v, -.2, -.1) / .17) % 2 ? .08 : clamp(1.1 - far(u, v, -.2, -.1) * .45),  // rings
+  (u, v) => {  // quarter circles
+    const i = Math.floor((u + .9) / .6), j = Math.floor((v + .9) / .6), x = (u + .9) / .6 - i, y = (v + .9) / .6 - j
+    const flip = (i * 2 + j) % 4
+    return Math.hypot(flip % 2 ? x : 1 - x, flip > 1 ? y : 1 - y) < .96 ? 1 - (i + j) * .12 : .12
+  },
+]
+const SONGS = [
+  ['So What', 'Miles Davis', 'Modal jazz from 1959. The bass asks and the horns answer.'],
+  ['Mas Que Nada', 'Jorge Ben', 'Samba from 1963. Later a hit for Sérgio Mendes.'],
+  ['The Model', 'Kraftwerk', 'Electronic pop from 1978, played on synthesizers.'],
+  ['I Feel Love', 'Donna Summer', 'Disco from 1977. A synthesizer plays the bass line.'],
+  ['Chan Chan', 'Buena Vista Social Club', 'Cuban son from 1997. Four chords and a slide guitar.'],
+]
+// Your artists on the left, the people who play them in the middle, and new artists on the right.
+const NODES = [[-.78, -.5, .2], [-.82, .1, .25], [-.62, .66, .17], [-.08, -.72, .09], [-.02, -.24, .1], [-.1, .24, .09], [.02, .7, .1], [.66, -.6, .16], [.8, .02, .23], [.6, .62, .15]]
+const LINKS = [[0, 3], [0, 4], [1, 4], [1, 5], [1, 6], [2, 5], [2, 6], [3, 7], [4, 7], [4, 8], [5, 8], [6, 8], [6, 9]]
+let song = 0, angle = -.35, speed = 0, playing = !calm.matches
+const scenes = {
+  record(u, v) {
+    const d = Math.hypot(u, v)
+    const side = u * Math.cos(angle) + v * Math.sin(angle)
+    if (d > (side < 0 ? .93 : .96)) return 0
+    return side < 0 ? 1 : clamp(.92 - side * .78)
+  },
+  cover: (u, v) => Math.max(Math.abs(u), Math.abs(v)) > .9 ? 0 : COVERS[song](u, v),
+  map(u, v, time) {
+    let dark = 0
+    for (const [x, y, r] of NODES) { const d = far(u, v, x, y); if (d < r - .01) return x > .5 ? 1 : x < -.5 ? .95 : .7 }
+    LINKS.forEach(([a, b], i) => {
+      const [x, y] = NODES[a], [p, q] = NODES[b], along = clamp(((u - x) * (p - x) + (v - y) * (q - y)) / ((p - x) ** 2 + (q - y) ** 2))
+      const off = far(u, v, mix(x, p, along), mix(y, q, along))
+      if (off > .055) return
+      const beat = !playing ? 0 : clamp(1 - Math.abs((time / 2600 + i * .37) % 1.6 - along) * 6)
+      dark = Math.max(dark, .16 + beat * .6)
+    })
+    return dark
+  },
+  mac(u, v) {  // a laptop with a record on its screen
+    if (v > .56) return v < .68 && Math.abs(u) < .98 - (v - .56) * .5 ? 1 : 0
+    if (!inside(u, v, 0, -.1, .84, .6)) return 0
+    if (!inside(u, v, 0, -.1, .76, .52)) return 1
+    const d = far(u, v, 0, -.1)
+    return d > .4 ? .1 : d < .05 ? 1 : d < .15 ? .1 : u < 0 ? 1 : clamp(.95 - u * 1.6)
+  },
+}
+
+/* ---- The dots ---- */
+let dots = [], middle, reach, cell, wide, high, scene = 'record', ink = INK, wasInk = INK, since = -9999, way = 0, shown = 1, wasShown = 1, pointer = null
+function size() {
+  const scale = Math.min(devicePixelRatio, 2)
+  wide = stage.clientWidth; high = stage.clientHeight
+  canvas.width = wide * scale; canvas.height = high * scale
+  pen.setTransform(scale, 0, 0, scale, 0, 0)
+  reach = small.matches ? Math.min(high * .37, wide * .42) : Math.min(high * .46, wide * .265)
+  middle = small.matches ? [wide / 2, high * .58] : [wide * .46 + reach, high * .51]
+  cell = reach / (small.matches ? 21 : 30)
+  const old = dots; dots = []
+  // Printers turn the screen so the rows of dots don't catch the eye. This one is turned 45 degrees.
+  const count = Math.ceil(reach * 1.45 / cell), turn = Math.SQRT1_2
+  for (let i = -count; i <= count; i++) for (let j = -count; j <= count; j++) {
+    const x = (i - j) * cell * turn, y = (i + j) * cell * turn, u = x / reach, v = y / reach
+    if (Math.abs(u) < 1.02 && Math.abs(v) < 1.02) dots.push({ x: x + middle[0], y: y + middle[1], u, v, dark: 0, was: 0 })
+  }
+  if (old.length) for (const dot of dots) dot.was = dot.dark = scenes[scene](dot.u, dot.v, 0)
+  wake()
+}
+function change(next, direction = 0) {
+  for (const dot of dots) dot.was = dot.dark
+  wasInk = tint(); wasShown = shown
+  scene = next; way = direction; since = performance.now()
+  wake()
+}
+const SWEEP = 1100
+const progress = now => calm.matches ? 1 : clamp((now - since) / SWEEP)
+const tint = () => { const k = ease(progress(performance.now())); return ink.map((c, i) => Math.round(mix(wasInk[i], c, k))) }
+
+let last = 0, frame = 0
+const wake = () => { frame ||= requestAnimationFrame(draw) }
+function draw(now) {
+  frame = 0
+  const step = Math.min(now - last, 50), k = progress(now); last = now
+  if (!held) { speed = mix(speed, playing && !document.hidden ? .0011 : 0, 1 - Math.exp(-step / 700)); angle += speed * step }
+  pen.clearRect(0, 0, wide, high)
+  const color = `rgb(${tint()})`
+  pen.fillStyle = color
+  pen.beginPath()
+  for (const dot of dots) {
+    // The sweep turns like a record between sections, and crosses sideways between covers.
+    const delay = way ? (dot.u * way + 1) / 2 : (Math.atan2(dot.v, dot.u) / Math.PI + 1) / 2
+    const mine = ease(clamp(k * 1.6 - delay * .6))
+    dot.dark = mix(dot.was, scenes[scene](dot.u, dot.v, now), mine)
+    let r = Math.sqrt(dot.dark) * cell * .66 * (1 - Math.sin(mine * Math.PI) * .35)
+    let { x, y } = dot
+    if (pointer) {  // dots move out of the pointer's way
+      const dx = x - pointer[0], dy = y - pointer[1], d = Math.hypot(dx, dy), push = clamp(1 - d / (cell * 5)) ** 2
+      if (push) { x += dx / (d || 1) * push * cell * 1.8; y += dy / (d || 1) * push * cell * 1.8; r *= 1 - push * .45 }
+    }
+    if (r > .35) { pen.moveTo(x + r, y); pen.arc(x, y, r, 0, 7) }
+  }
+  pen.fill()
+  shown = mix(wasShown, scene === 'record' ? 1 : 0, ease(k))
+  if (shown > .01) label(color)
+  if (k < 1 || pointer || held || Math.abs(speed) > .00002 && scene === 'record' || scene === 'map' && playing && !document.hidden) wake()
+}
+// The record's solid half, grooves and label, drawn sharp over the dots.
+function label(color) {
+  const ground = getComputedStyle(document.body).backgroundColor, circle = (r, from = 0, to = 7) => { pen.beginPath(); pen.arc(0, 0, r, from, to) }
+  pen.save(); pen.translate(...middle); pen.rotate(angle); pen.scale(shown, shown)
+  if (shown > .98) { circle(reach * .97, Math.PI / 2, Math.PI * 1.5); pen.fill() }
+  pen.strokeStyle = ground; pen.lineWidth = reach * .022
+  for (const r of [.84, .7, .56]) { circle(reach * r, Math.PI / 2, Math.PI * 1.5); pen.stroke() }
+  circle(reach * .34); pen.fillStyle = `rgb(${PAPER})`; pen.fill()
+  circle(reach * .34, Math.PI / 2, Math.PI * 1.5); pen.fillStyle = '#ffd83d'; pen.fill()
+  circle(reach * .34); pen.strokeStyle = color; pen.lineWidth = reach * .055; pen.stroke()
+  circle(reach * .075); pen.fillStyle = color; pen.fill()
+  pen.restore()
+}
+
+/* ---- Scrolling picks the scene ---- */
+const sections = [...document.querySelectorAll('section')]
+let active = null
+function arrive() {
+  const line = small.matches ? mix(stage.clientHeight, innerHeight, .6) : innerHeight * .55
+  const next = sections.findLast(s => s.getBoundingClientRect().top < line) || sections[0]
+  if (next === active) return
+  const first = !active
+  active = next
+  const from = tint()
+  document.body.dataset.ground = next.dataset.ground
+  change(next.dataset.scene)
+  wasInk = first ? DOTS[next.dataset.ground] : from
+  ink = DOTS[next.dataset.ground]
+  canvas.classList.toggle('grab', scene === 'record')
+  $('#spin').hidden = scene !== 'record' && scene !== 'map'
+}
+addEventListener('scroll', arrive, { passive: true })
+document.addEventListener('visibilitychange', wake)
+
+/* ---- Spinning the record by hand ---- */
+let held = null
+const place = event => { const box = canvas.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top] }
+const bearing = ([x, y]) => Math.atan2(y - middle[1], x - middle[0])
+addEventListener('pointermove', event => {
+  if (event.pointerType !== 'touch' && !calm.matches) {
+    const at = place(event)
+    pointer = Math.hypot(at[0] - middle[0], at[1] - middle[1]) < reach * 1.6 ? at : null
+  }
+  if (held) {
+    const now = bearing(place(event)), by = Math.atan2(Math.sin(now - held.at), Math.cos(now - held.at)), time = event.timeStamp - held.time
+    angle += by; if (time) speed = clamp(by / time, -.02, .02)
+    held = { at: now, time: event.timeStamp }
+  }
+  wake()
+})
+canvas.onpointerdown = event => {
+  const at = place(event)
+  if (scene !== 'record' || Math.hypot(at[0] - middle[0], at[1] - middle[1]) > reach) return
+  held = { at: bearing(at), time: event.timeStamp }; speed = 0
+  canvas.setPointerCapture(event.pointerId); canvas.classList.add('held'); wake()
+}
+canvas.onpointerup = canvas.onpointercancel = () => { held = null; if (calm.matches) speed = 0; canvas.classList.remove('held'); wake() }
+document.documentElement.onpointerleave = () => { pointer = null; wake() }
+const name = () => { $('#spin').textContent = playing ? 'Pause motion' : 'Play motion' }
+$('#spin').onclick = () => { playing = !playing; name(); wake() }
+
+/* ---- Keep or toss ---- */
+function tell() {
+  const [title, artist, note] = SONGS[song]
+  $('#song').replaceChildren(Object.assign(document.createElement('strong'), { textContent: title }), artist, document.createElement('br'), note)
+}
+for (const button of document.querySelectorAll('[data-vote]')) button.onclick = () => {
+  const keep = button.dataset.vote === 'keep', title = SONGS[song][0]
+  song = (song + 1) % SONGS.length
+  $('#said').textContent = keep ? `You kept ${title}. Songs like it count for more in the next list.` : `You tossed ${title}. Songs like it count for less in the next list.`
+  tell(); change(scene, keep ? -1 : 1)
+}
+
+const copy = $('.copy')
+copy.onclick = async () => {
+  try { await navigator.clipboard.writeText($('#commands').textContent); copy.textContent = 'Copied' }
+  catch { copy.textContent = 'Select and copy' }
+  setTimeout(() => copy.textContent = 'Copy commands', 2500)
+}
+name(); tell(); size(); arrive()
+new ResizeObserver(() => { size(); arrive() }).observe(stage)
+</script>
+</body>
+</html>
