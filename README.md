@@ -3,7 +3,7 @@
 Halftune gives you 30 songs each week that aren't in your Apple Music library, and says why it picked each one. It is free,
 runs on your Mac and needs no account.
 
-[Website](https://alejandro-sg.github.io/halftune/)
+[Website](https://alejandrosierra.com/halftune)
 
 <img src="docs/app.jpg" width="800" alt="The Halftune window: a record half out of its sleeve, the song's name with Toss, Pause and Keep buttons, and a crate of covers below">
 
