@@ -1,17 +1,19 @@
 {
  "spares": [
   {
-   "artist": "Cedar",
+   "artist": "Fern",
    "isrcs": [
-    "Xcedar0"
+    "Xfern2"
    ],
+   "kind": "core",
    "length_ms": 200000,
-   "mbid": "cedar-0",
-   "new_artist": false,
-   "score": 0.245478,
-   "title": "Cedar 0",
+   "mbid": "fern-2",
+   "new_artist": true,
+   "score": 0.541903,
+   "title": "Fern 2",
    "why": [
-    "Alder"
+    "Alder",
+    "Birch"
    ]
   },
   {
@@ -19,6 +21,7 @@
    "isrcs": [
     "Xreed0"
    ],
+   "kind": "core",
    "length_ms": 200000,
    "mbid": "reed-0",
    "new_artist": true,
@@ -35,6 +38,7 @@
    "isrcs": [
     "Xfern0"
    ],
+   "kind": "core",
    "length_ms": 200000,
    "mbid": "fern-0",
    "new_artist": true,
@@ -50,6 +54,7 @@
    "isrcs": [
     "Xmoss1"
    ],
+   "kind": "core",
    "length_ms": 200000,
    "mbid": "moss-1",
    "new_artist": true,
@@ -64,6 +69,7 @@
    "isrcs": [
     "Xmoss2"
    ],
+   "kind": "core",
    "length_ms": 200000,
    "mbid": "moss-2",
    "new_artist": true,
@@ -74,25 +80,11 @@
    ]
   },
   {
-   "artist": "Fern",
-   "isrcs": [
-    "Xfern2"
-   ],
-   "length_ms": 200000,
-   "mbid": "fern-2",
-   "new_artist": true,
-   "score": 0.541903,
-   "title": "Fern 2",
-   "why": [
-    "Alder",
-    "Birch"
-   ]
-  },
-  {
    "artist": "Known Band",
    "isrcs": [
     "Xknown-band1"
    ],
+   "kind": "core",
    "length_ms": 200000,
    "mbid": "known-band-1",
    "new_artist": false,
@@ -107,6 +99,7 @@
    "isrcs": [
     "Xreed1"
    ],
+   "kind": "core",
    "length_ms": 200000,
    "mbid": "reed-1",
    "new_artist": true,
@@ -114,6 +107,21 @@
    "title": "Reed 1",
    "why": [
     "Birch"
+   ]
+  },
+  {
+   "artist": "Cedar",
+   "isrcs": [
+    "Xcedar0"
+   ],
+   "kind": "core",
+   "length_ms": 200000,
+   "mbid": "cedar-0",
+   "new_artist": false,
+   "score": 0.245478,
+   "title": "Cedar 0",
+   "why": [
+    "Alder"
    ]
   }
  ]

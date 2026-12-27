@@ -420,7 +420,7 @@ function select(song, play = wanted) {
   current = song; wanted = play;
   $('#title').textContent = song.title;
   $('#artist').textContent = song.artist;
-  $('#why').textContent = song.note || (song.why?.length ? `Because you play ${song.why.join(' and ')}` : '');
+  $('#why').textContent = song.note || (song.why?.length && song.kind === 'old' ? `Because you used to play ${song.why[0]}` : song.why?.length ? `Because you play ${song.why.join(' and ')}` : '');
   $('#open').href = song.link;
   for (const s of songs) s.button?.setAttribute('aria-current', s === song);
   reveal(song, calm.matches ? 'auto' : 'smooth');

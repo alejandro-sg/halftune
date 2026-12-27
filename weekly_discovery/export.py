@@ -41,6 +41,8 @@ def link(track):
 
 
 def reason(track):
+    if track.get("kind") == "old" and track["why"]:
+        return f"Because you used to play {track['why'][0]}"
     return "Because you play " + " and ".join(track["why"]) if track["why"] else ""
 
 

@@ -21,7 +21,7 @@ from unittest import mock
 
 from weekly_discovery import __main__ as app
 from weekly_discovery import app as page
-from weekly_discovery import apple, export, media, net
+from weekly_discovery import apple, export, media, net, similar
 
 ROOT = Path(__file__).parent.parent
 NOW = "2026-12-26T12:00:00+00:00"
@@ -72,6 +72,10 @@ def listenbrainz(path, query, body):
         return 200, {m: {"artist": {"name": f"New {m[3:5]}", "artists": [{"artist_mbid": m[:5]}]},
                          "recording": {"name": f"Tune {m}", "length": 200_000, "isrcs": [f"I{m}"]}}
                      for m in body["recording_mbids"]}
+    if path == "/metadata/artist/":
+        return 200, [{"artist_mbid": m, "tag": {"artist": [{"tag": "rock", "count": 3, "genre_mbid": "g"},
+                                                           {"tag": "seen live", "count": 9}]}}
+                     for m in query["artist_mbids"].split(",")]
     if path == "/apple-music-id-from-mbid/json":
         return 200, [{"recording_mbid": b["recording_mbid"], "apple_music_track_ids": ["123"]} for b in body[:1]]
     return 404, {}
@@ -118,7 +122,50 @@ class Case(unittest.TestCase):
              "favorite": False, "last_played": 1_798_000_000, "added": None, "length": 200} for i in range(count)])
 
 
+class Requests(Case):
+    def test_answers_are_kept_when_a_later_request_fails(self):
+        cache, asked = net.Cache(self.dir / "c.db", 0), []
+
+        def fetch(batch):
+            asked.append(batch[0])
+            if batch == [3]:
+                raise net.NetError("down")
+            return {batch[0]: batch[0] * 10}
+        with self.assertRaises(net.NetError):
+            cache.get_many("n", range(6), fetch, 1)
+        self.assertTrue({0, 1, 2} <= set(asked))
+        asked.clear()
+        self.assertEqual(cache.get_many("n", [0, 1, 2], fetch, 1), {0: 0, 1: 10, 2: 20})
+        self.assertEqual(asked, [])
+
+
+    def test_one_request_fetches_songs_by_many_artists(self):
+        def reply(path, query, body):
+            mbid = path.rsplit("/", 1)[1]
+            others = [f"n{i}" for i in range(8)] if query["max_similar_artists"] == "50" else []
+            return 200, {m: [{"recording_mbid": f"{m}-song", "total_listen_count": 1}] for m in [mbid, *others]}
+        self.server.reply = reply
+        url = os.environ["LISTENBRAINZ_URL"]
+        source = similar.Source(net.Cache(self.dir / "c.db", 0), url, url)
+        wanted = {f"n{i}" for i in range(10)}
+        songs = source.artist_songs(wanted, {"seed": wanted, "other": {"n1"}})
+        self.assertEqual(songs, {m: [f"{m}-song"] for m in wanted})
+        self.assertEqual(len(self.server.seen), 3)  # one around "seed", then n8 and n9 by themselves
+        source.artist_songs(wanted, {"seed": wanted})
+        self.assertEqual(len(self.server.seen), 3)
+
+
 class Build(Case):
+    def test_genres_are_optional(self):
+        def reply(path, query, body):
+            return (500, {}) if path == "/metadata/artist/" else listenbrainz(path, query, body)
+        self.server.reply = reply
+        out = self.dir / "1.json"
+        code, text = self.run_app("build", "--library", self.library(), "--now", NOW, "--out", out)
+        self.assertEqual(code, 0, text)
+        self.assertIn("Genres unavailable", text)
+        self.assertEqual({t["kind"] for t in json.loads(out.read_text())["tracks"]}, {"core"})
+
     def test_list_is_full_repeatable_and_works_without_similar_songs(self):
         lib = self.library()
         first, second = self.dir / "1.json", self.dir / "2.json"

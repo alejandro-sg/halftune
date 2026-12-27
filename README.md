@@ -30,7 +30,7 @@ You need macOS 14 or newer, and a Music library with about 50 songs you've playe
 3. Click the record in the menu bar. When macOS asks whether Halftune may control Music, choose Allow. That is how it reads
    your play counts.
 
-The first list takes about three minutes. After that, Halftune makes a new one each week while it is running, and a dot on
+The first list takes one to two minutes. After that, Halftune makes a new one each week while it is running, and a dot on
 the record tells you it is ready. Right-click the record to open a full window, or to have Halftune open at login.
 
 To update, run `git pull` in the `halftune` folder, then `scripts/install-app.sh` again. Your lists and choices are kept.
@@ -46,17 +46,19 @@ song from the radio, only that it isn't in your library.
 
 ## How it picks songs
 
-1. It reads what you play, favorite and skip in the Music app.
-2. It asks [ListenBrainz](https://listenbrainz.org), a public database of listening habits, which artists are played by
+1. It reads what you play, favorite and skip in the Music app, and the genres of those songs.
+2. It starts from 40 artists: your top 20, up to 4 you haven't played in about a year, and others from your library that
+   change every week.
+3. It asks [ListenBrainz](https://listenbrainz.org), a public database of listening habits, which artists are played by
    people who also play yours.
-3. It ranks those artists' songs, removes what you already have, and picks 30.
+4. It moves artists in your favorite genres up, then ranks their songs, removes what you already have, and picks 30.
 
 ## Privacy
 
 | What | Where it goes |
 |---|---|
-| Play counts, skips, dates and your choices | They stay on your Mac |
-| Names of about 40 artists and 160 songs you like | ListenBrainz, without your name or an account |
+| Play counts, skips, dates, genres and your choices | They stay on your Mac |
+| Names of about 40 artists and 160 songs you like, partly different each week | ListenBrainz, without your name or an account |
 | Names of the picks | Apple's public search, for covers and previews |
 | Apple Music key and sign-in, if you use `publish` | The macOS Keychain, and Apple |
 

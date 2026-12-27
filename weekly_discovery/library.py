@@ -8,7 +8,7 @@ SCRIPT = """
 const t = Application('Music').libraryPlaylists[0].tracks;
 const seconds = d => d ? Math.floor(d / 1000) : null;
 const columns = {
-  id: t.persistentID(), title: t.name(), artist: t.artist(), album: t.album(), plays: t.playedCount(),
+  id: t.persistentID(), title: t.name(), artist: t.artist(), album: t.album(), genre: t.genre(), plays: t.playedCount(),
   skips: t.skippedCount(), favorite: t.favorited(), last_played: t.playedDate().map(seconds),
   added: t.dateAdded().map(seconds), length: t.duration(), kind: t.mediaKind(),
 };

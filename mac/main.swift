@@ -105,7 +105,7 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
   private func start() {
     address = nil
     let new = !hasThisWeek()
-    status(new ? "Making this week's list. This takes about three minutes." : "Opening your songs...")
+    status(new ? "Making this week's list. This takes one to two minutes." : "Opening your songs...")
     server = Program(["--no-open", "--until-closed"], line: { [weak self] line in
       guard let self else { return }
       if let range = line.range(of: #"http://127\.0\.0\.1:\d+/\S+"#, options: .regularExpression) {

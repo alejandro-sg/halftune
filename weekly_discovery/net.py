@@ -1,5 +1,6 @@
 """One polite HTTP client: HTTPS only, spaced requests, retries for reads, answers cached on disk."""
 
+import concurrent.futures
 import json
 import sqlite3
 import time
@@ -55,31 +56,50 @@ def request(url, body=None, headers=None, tries=4):
 class Cache:
     """Remembers answers for 30 days, so a rebuild in the same week gives the same list and few requests."""
 
-    def __init__(self, path: Path, interval=1.05):
+    def __init__(self, path: Path, interval=1.05, at_once=3):
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)  # callers take turns
         self.db.execute("create table if not exists answers (request text primary key, answer text, saved real)")
-        self.interval, self.last = interval, 0.0
+        self.interval, self.at_once, self.last = interval, at_once, 0.0
 
     def get_many(self, name, items, fetch, batch):
         """Answers for each item. Asks only for the missing ones; fetch(batch) returns {item: answer}."""
-        found, missing, oldest = {}, [], time.time() - CACHE_DAYS * 86400
+        found = self.known(name, items)
+        missing = [item for item in sorted(items) if item not in found]
+        parts = [missing[start:start + batch] for start in range(0, len(missing), batch)]
+        # The limit is on how often a request may start, so slow answers can overlap.
+        with concurrent.futures.ThreadPoolExecutor(self.at_once) as pool:
+            waiting, problem = {}, None
+            while (parts and not problem) or waiting:
+                if parts and not problem and len(waiting) < self.at_once:
+                    time.sleep(max(0, self.last + self.interval - time.monotonic()))
+                    self.last = time.monotonic()
+                    part = parts.pop(0)
+                    waiting[pool.submit(fetch, part)] = part
+                    if parts and len(waiting) < self.at_once:
+                        continue
+                for done in concurrent.futures.wait(waiting, return_when=concurrent.futures.FIRST_COMPLETED).done:
+                    part = waiting.pop(done)
+                    if done.exception():
+                        problem = problem or done.exception()
+                    else:
+                        self.save(name, part, done.result())
+                        found.update({item: done.result().get(item) for item in part})
+        if problem:
+            raise problem
+        return found
+
+    def known(self, name, items):
+        """The answers that are already saved, without asking for the others."""
+        found, oldest = {}, time.time() - CACHE_DAYS * 86400
         for item in sorted(items):
             row = self.db.execute("select answer from answers where request = ? and saved > ?",
                                   (json.dumps([name, item]), oldest)).fetchone()
             if row:
                 found[item] = json.loads(row[0])
-            else:
-                missing.append(item)
-        for start in range(0, len(missing), batch):
-            part = missing[start:start + batch]
-            time.sleep(max(0, self.last + self.interval - time.monotonic()))
-            try:
-                answers = fetch(part)
-            finally:
-                self.last = time.monotonic()
-            self.db.executemany("insert or replace into answers values (?, ?, ?)", [
-                (json.dumps([name, item]), json.dumps(answers.get(item)), time.time()) for item in part])
-            self.db.commit()
-            found.update({item: answers.get(item) for item in part})
         return found
+
+    def save(self, name, items, answers):
+        self.db.executemany("insert or replace into answers values (?, ?, ?)", [
+            (json.dumps([name, item]), json.dumps(answers.get(item)), time.time()) for item in items])
+        self.db.commit()

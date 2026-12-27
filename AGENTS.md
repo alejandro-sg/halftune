@@ -7,6 +7,10 @@ Weekly list of songs that aren't in the user's Apple Music library. Python stand
   language can be checked against it. Change it only when a ranking change is intended, and read the new list.
 - After a ranking change, run `python3 -m weekly_discovery evaluate`. It must beat popularity. Don't tune constants to it:
   it rewards famous artists, and the point is unfamiliar ones.
+- A list starts from 40 artists: `core`, `old` and `deep` in `rank.seeds`. The week decides which, so a rebuild gives the same
+  list. Each pick keeps that label as `kind`, in the list and in `history.json`.
+- Don't translate Music's broad "Alternative" label into a MusicBrainz genre. It drowned out the specific ones, and the ranking
+  found a third as many artists the listener later liked.
 - `publish` is the only code that writes to Apple Music. It must always ask first, and must never retry the create call.
 - Never commit anything from `~/Library/Application Support/weekly-discovery/`: it is someone's listening history. Fixtures
   use made-up artists.
@@ -46,7 +50,10 @@ keep the name weekly-discovery, so existing lists and votes still load.
 
 ListenBrainz notes:
 
-- Its rule is one request per second. `net.Cache` enforces it.
+- Its rule is one request per second. `net.Cache` spaces out the starts and lets up to three slow answers overlap.
+- That rule, not the speed of its answers, sets how long a list takes: about a minute for 55 requests. To go faster, send fewer.
+- Ask `similar-artists` for 5 artists at a time. Batches of 10 have taken two minutes each. Popularity takes 1,000 IDs.
+- `/lb-radio/artist` with `max_similar_artists=50` returns songs by up to 50 artists. `Source.artist_songs` uses that first.
 - `/popularity/top-recordings-for-artist` sometimes demands a token, so songs come from `/lb-radio/artist`. That one answers
   with a random sample, which the 30-day cache keeps stable.
-- `labs.api.listenbrainz.org` is experimental. A list needs `acr-lookup` and `similar-artists`; the other two are optional.
+- `labs.api.listenbrainz.org` is experimental. A list needs `acr-lookup` and `similar-artists`; the other two are optional, and so are artist genres (`/metadata/artist`).

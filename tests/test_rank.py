@@ -74,6 +74,58 @@ class ArtistScores(unittest.TestCase):
         self.assertEqual(rank.score_artists(edges, {}, rested)[0]["mbid"], "other")
 
 
+class Seeds(unittest.TestCase):
+    def setUp(self):
+        tracks = [track(f"A{i:03}", "t", plays=200 - i) for i in range(100)]
+        tracks += [track(f"Old {i}", "t", plays=300, days_ago=800) for i in range(8)]
+        self.taste = rank.profile(tracks, NOW)
+
+    def kinds(self, week, kind):
+        return {a["name"] for a in rank.seeds(self.taste, week)["artists"] if a["kind"] == kind}
+
+    def test_favourites_stay_and_the_rest_rotate(self):
+        first, second = (rank.seeds(self.taste, w)["artists"] for w in ("2027-01-04", "2027-01-11"))
+        self.assertEqual(first, rank.seeds(self.taste, "2027-01-04")["artists"])
+        self.assertEqual((len(first), len({a["name"] for a in first})), (40, 40))
+        self.assertEqual(self.kinds("2027-01-04", "core"), {f"A{i:03}" for i in range(20)})
+        self.assertEqual(first[:20], second[:20])
+        self.assertNotEqual(self.kinds("2027-01-04", "deep"), self.kinds("2027-01-11", "deep"))
+
+    def test_old_loves_come_back_but_stay_few(self):
+        old = self.kinds("2027-01-04", "old")
+        self.assertEqual(len(old), rank.OLD_LOVES)
+        self.assertTrue(all(name.startswith("Old") for name in old))
+
+    def test_small_library(self):
+        self.assertEqual(rank.seeds(rank.profile([], NOW), "w"), {"artists": [], "songs": []})
+        self.assertEqual(len(rank.seeds(rank.profile([track("A", "t", 3)], NOW), "w")["artists"]), 1)
+
+
+class Genres(unittest.TestCase):
+    def setUp(self):
+        self.taste = rank.profile([{**track("S1", "a", 9), "genre": "Hip-Hop/Rap"}, track("S2", "b", 9)], NOW)
+        self.artists = [{"mbid": m, "name": m, "score": s, "why": ["S1"]}
+                        for m, s in [("metal", 1.0), ("unknown", 0.9), ("rap", 0.8)]]
+
+    def order(self, tags, taste=None):
+        return [a["mbid"] for a in rank.match_genres(self.artists, tags, taste or self.taste)]
+
+    def test_names_match_across_services(self):
+        self.assertEqual(rank.genre_names("Hip-Hop/Rap"), ["hip hop", "rap"])
+        self.assertEqual(rank.genre_names("R&B/Soul"), ["r&b", "soul"])
+        self.assertEqual(rank.genre_names(None), [])
+
+    def test_favourite_genre_wins_and_unknown_is_neutral(self):
+        self.assertEqual(self.order({"metal": {"metal": 5}, "rap": {"hip hop": 5}, "unknown": None}),
+                         ["rap", "unknown", "metal"])
+
+    def test_nothing_to_compare_changes_nothing(self):
+        before = ["metal", "unknown", "rap"]
+        self.assertEqual(self.order({}), before)
+        self.assertEqual(self.order({"metal": {"metal": 5}}), before)
+        self.assertEqual(self.order({"rap": {"hip hop": 5}}, rank.profile([track("S1", "a", 9)], NOW)), before)
+
+
 class Pick(unittest.TestCase):
     def setUp(self):
         self.profile = rank.profile([track("S1", "a", 9), track("Known", "Owned", 2)], NOW)
@@ -90,7 +142,17 @@ class Pick(unittest.TestCase):
         past = [{"artist": "Fresh", "title": "Past", "seeds": ["S1"]}]
         self.assertEqual([t["title"] for t in self.pick(songs, past=past)], ["Keep"])
 
-    def test_two_per_artist(self):
+    def test_no_artist_repeats_while_there_are_others(self):
+        self.artists = [{"mbid": f"p{i}", "name": f"P{i}", "score": 1 - i / 100, "why": [f"S{i % 5}"]} for i in range(20)]
+        songs = [song(f"{a['mbid']}-{n}", a["mbid"]) for a in self.artists for n in range(3)]
+        self.profile.resting = {rank.key("P0")}
+        picked = self.pick(songs, size=15)
+        self.assertEqual(len({t["artist"] for t in picked}), 15)
+        self.assertNotIn("P0", {t["artist"] for t in picked})
+        self.assertLessEqual(max(sum(t["why"] == [f"S{i}"] for t in picked) for i in range(5)), rank.MAX_PER_SEED)
+        self.assertEqual(len(self.pick(songs, size=30)), 30)
+
+    def test_two_per_artist_when_short(self):
         songs = [song(str(i), "fresh") for i in range(5)] + [song("9", "other")]
         picked = self.pick(songs)
         self.assertEqual(sum(t["artist"] == "Fresh" for t in picked), 2)
@@ -116,6 +178,17 @@ class Pick(unittest.TestCase):
         self.artists += [{"mbid": f"q{i}", "name": f"Q{i}", "score": 0.8, "why": ["Virus"]} for i in range(6)]
         picked = self.pick([song(a["mbid"], a["mbid"]) for a in self.artists], size=6)
         self.assertGreaterEqual(sum(t["why"] == ["Virus"] for t in picked), 2)
+
+    def test_places_are_kept_for_deeper_artists_and_old_loves(self):
+        self.artists = [{"mbid": f"{kind}{i}", "name": f"{kind}{i}", "score": score, "why": [f"{kind} {i % 10}"],
+                         "kind": kind}
+                        for kind, score in (("core", 1.0), ("deep", 0.3), ("old", 0.2)) for i in range(40)]
+        picked = self.pick([song(a["mbid"], a["mbid"]) for a in self.artists], min_new=20)
+        self.assertEqual({k: sum(t["kind"] == k for t in picked) for k in ("core", "deep", "old")},
+                         {"core": 22, "deep": 6, "old": 2})
+        searched = rank.worth_searching(self.artists, self.profile, 60)
+        self.assertEqual(len(searched), 45)
+        self.assertEqual(sum(a["kind"] == "deep" for a in searched), 9)
 
     def test_matches_saved_list(self):
         data = json.loads((FIXTURES / "rank_input.json").read_text())

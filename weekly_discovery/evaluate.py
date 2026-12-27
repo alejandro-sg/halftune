@@ -4,18 +4,20 @@ import hashlib
 
 from . import rank, similar
 
-FOLDS, LIKED, TOP = 5, 150, 100
+FOLDS, LIKED, TOP, COMPARED = 5, 150, 100, 400
 
 
 def run(source, tracks, now):
-    liked = [a["name"] for a in rank.seeds(rank.profile(tracks, now), n_artists=LIKED)["artists"]]
+    everyone = rank.profile(tracks, now).artists
+    liked = [everyone[n]["name"] for n in sorted(everyone, key=lambda n: (-everyone[n]["weight"], n))[:LIKED]]
     found = {"ranking": 0, "popularity": 0}
     reachable = total = 0
     for fold in range(FOLDS):
         hidden = {rank.key(a) for a in liked if _fold(a) == fold}
         taste = rank.profile([t for t in tracks if not rank.artist_keys(t["artist"]) & hidden], now)
         edges, popularity = similar.artist_edges(source, rank.seeds(taste))
-        ranked = [a for a in rank.score_artists(edges, popularity, taste) if rank.is_new(a["name"], taste)]
+        ranked = [a for a in rank.score_artists(edges, popularity, taste) if rank.is_new(a["name"], taste)][:COMPARED]
+        ranked = rank.match_genres(ranked, source.genres({a["mbid"] for a in ranked}), taste)
         by_popularity = sorted(ranked, key=lambda a: (-popularity.get(a["mbid"], 0), a["mbid"]))
         total += len(hidden)
         reachable += _hits(ranked, hidden)

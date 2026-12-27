@@ -99,7 +99,7 @@ def server(lists, media):
         def _page(self, playlist):
             nonce = secrets.token_urlsafe(16)
             data = {"week": playlist["week"], "weeks": lists.weeks(), "songs": [
-                {"id": t["mbid"], "title": t["title"], "artist": t["artist"], "why": t["why"], "vote": t["vote"],
+                {"id": t["mbid"], "title": t["title"], "artist": t["artist"], "why": t["why"], "kind": t.get("kind"), "vote": t["vote"],
                  "link": export.link(t), "known": bool(t.get("apple_id"))} for t in playlist["tracks"]]}
             # "<" is escaped so a song name can't close the script element.
             page = PAGE.read_text().replace("NONCE", nonce).replace("DATA", json.dumps(data).replace("<", "\\u003c"))

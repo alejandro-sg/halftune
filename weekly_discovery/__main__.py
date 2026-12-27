@@ -13,6 +13,7 @@ from . import app, apple, evaluate, export, library, media, net, rank, similar
 OK, ERROR, SIGN_IN, TOO_FEW = 0, 1, 2, 3
 SIZE = 30
 ARTISTS_TO_SEARCH = 60
+ARTISTS_TO_COMPARE = 400  # how many get their genres looked up
 REST_WEEKS = 4
 
 
@@ -74,10 +75,14 @@ def build(args):
     if not taste.songs:
         say("No plays or favourites in your library yet, so there is nothing to learn from.")
         return None
-    wanted, found = rank.seeds(taste), source()
+    wanted, found = rank.seeds(taste, week), source()
     say("Finding artists that people play alongside yours...")
-    artists = rank.score_artists(*similar.artist_edges(found, wanted), taste)
-    songs = similar.candidates(found, wanted, _worth_searching(artists, taste))
+    edges, popularity = similar.artist_edges(found, wanted)
+    artists = rank.score_artists(edges, popularity, taste)
+    say("Comparing their genres with yours...")
+    artists = artists[:ARTISTS_TO_COMPARE]
+    artists = rank.match_genres(artists, found.genres({a["mbid"] for a in artists}), taste)
+    songs = similar.candidates(found, wanted, rank.worth_searching(artists, taste, ARTISTS_TO_SEARCH), edges, taste)
     result = rank.pick(songs, artists, taste, past, args.size)
     if len(result["tracks"]) < args.size:
         say(f"Found only {len(result['tracks'])} songs, and you asked for {args.size}. Nothing was saved.")
@@ -89,18 +94,11 @@ def build(args):
     path = Path(args.out) if args.out else folder() / f"{week}.json"
     save(path, json.dumps(playlist, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
     votes = {(p["artist"], p["title"]): p["vote"] for p in history.get(week, []) if p.get("vote")}
-    history[week] = [{"artist": t["artist"], "title": t["title"], "seeds": t["why"],
+    history[week] = [{"artist": t["artist"], "title": t["title"], "seeds": t["why"], "kind": t["kind"],
                       **({"vote": votes[t["artist"], t["title"]]} if (t["artist"], t["title"]) in votes else {})}
                      for t in result["tracks"]]
     save(history_file, json.dumps(history, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
     return playlist, path
-
-
-def _worth_searching(artists, taste):
-    """Mostly artists new to the listener, plus a few they know but may not have explored."""
-    new = [a for a in artists if rank.is_new(a["name"], taste)][:ARTISTS_TO_SEARCH * 3 // 4]
-    known = [a for a in artists if not rank.is_new(a["name"], taste)][:ARTISTS_TO_SEARCH // 4]
-    return new + known
 
 
 def show(tracks):
