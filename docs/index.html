@@ -3,36 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Halftune: 30 songs a week that aren't in your library</title>
-<meta name="description" content="Halftune learns from your Apple Music library and finds 30 songs a week that aren't in it. Free, open source, and it runs on your Mac.">
-<meta property="og:title" content="Halftune">
-<meta property="og:description" content="30 songs a week that aren't in your Apple Music library.">
+<title>Halftune: find new music outside your Apple Music library</title>
+<meta name="description" content="Halftune is a free music discovery app for Mac. It learns from your Apple Music library and finds 30 songs a week that aren't in it. Open source.">
+<meta name="author" content="Alejandro Sierra">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:title" content="Halftune: find new music outside your Apple Music library">
+<meta property="og:description" content="Halftune is a free music discovery app for Mac. It learns from your Apple Music library and finds 30 songs a week that aren't in it. Open source.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Halftune">
 <meta property="og:url" content="https://alejandrosierra.com/halftune">
 <meta property="og:image" content="https://alejandrosierra.com/halftune/thumbnail.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Halftune">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ff9fbe">
-<!-- The colors are the design, so dark mode extensions and browsers should leave them alone. -->
-<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#ff9fbe" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1442" media="(prefers-color-scheme: dark)">
+<!-- The page has its own dark theme, so dark mode extensions and browsers should leave the colors alone. -->
+<meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock">
 <link rel="icon" href="/halftune/logo.svg">
 <link rel="canonical" href="https://alejandrosierra.com/halftune">
 <!-- GitHub Pages hosts this file; alejandrosierra.com/halftune shows it. Old links go there. -->
 <script>if (location.hostname === 'alejandro-sg.github.io') location.replace('https://alejandrosierra.com/halftune' + location.hash)</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "Halftune",
+ "url": "https://alejandrosierra.com/halftune",
+ "description": "Halftune is a free music discovery app for Mac. It learns from your Apple Music library and finds 30 songs a week that aren't in it. Open source.",
+ "image": "https://alejandrosierra.com/halftune/thumbnail.png",
+ "screenshot": "https://alejandrosierra.com/halftune/app.jpg",
+ "applicationCategory": "MultimediaApplication",
+ "operatingSystem": "macOS 14 or later",
+ "isAccessibleForFree": true,
+ "license": "https://opensource.org/license/mit",
+ "sameAs": "https://github.com/alejandro-sg/halftune",
+ "featureList": [
+  "30 new songs each week, each with the reason it was picked",
+  "30-second previews",
+  "Keep or toss songs to shape the next list",
+  "Play counts stay on your Mac"
+ ],
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "author": {
+  "@type": "Person",
+  "@id": "https://alejandrosierra.com/#person",
+  "name": "Alejandro Sierra",
+  "url": "https://alejandrosierra.com"
+ }
+}
+</script>
 <style>
 /* Colors come from the app. Fonts ship with macOS and iOS, so the page downloads none. */
 :root {
-  color-scheme: only light;
+  color-scheme: light dark;
   --pink: #ff9fbe; --paper: #fff7f3; --ink: #1c2aa8; --sun: #ffd83d;
+  /* What each section stands on, and the parts that sit on it. Only these change in the dark. */
+  --on-pink: var(--pink); --on-sun: var(--sun); --on-paper: var(--paper); --text: var(--ink);
+  --sheet: var(--paper); --sheet-text: var(--ink); --edge: var(--ink);
+  --main: var(--ink); --main-text: var(--paper); --main-edge: var(--ink);
   --display: Futura, Jost, "Century Gothic", system-ui, sans-serif;
   --gutter: clamp(20px, 5vw, 80px);
 }
+/* At night the paper is dark and the dots are printed in pink, yellow or white. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --on-pink: #1b1442; --on-sun: #12143a; --on-paper: #0c0e29; --text: var(--paper);
+    --sheet: #262a63; --sheet-text: var(--paper); --edge: #8d96f2;
+    --main: var(--pink); --main-text: #1b1442; --main-edge: var(--pink);
+  }
+}
 * { box-sizing: border-box; margin: 0 }
-html { -webkit-text-size-adjust: 100%; background: var(--pink) }
+html { -webkit-text-size-adjust: 100%; background: var(--on-pink) }
 /* One ground and one text color for the whole page. Both change as each section arrives. */
-body { background: var(--pink); color: var(--ink); font: 500 1.125rem/1.55 "Avenir Next", Avenir, Jost, system-ui, sans-serif; transition: background-color .7s, color .4s }
-body[data-ground=sun] { background: var(--sun) }
-body[data-ground=paper] { background: var(--paper) }
+body { background: var(--on-pink); color: var(--text); font: 500 1.125rem/1.55 "Avenir Next", Avenir, Jost, system-ui, sans-serif; transition: background-color .7s, color .4s }
+body[data-ground=sun] { background: var(--on-sun) }
+body[data-ground=paper] { background: var(--on-paper) }
 body[data-ground=ink] { background: var(--ink); color: var(--paper) }
 a { color: inherit; text-underline-offset: .2em }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
@@ -59,9 +111,9 @@ section > * { width: min(100%, 37vw) }
 section + section, figure + section { margin-top: 30vh }
 .lead { font-size: 1.3rem; line-height: 1.45 }
 
-.button { width: auto; min-height: 50px; padding: 12px 26px; font: 700 1.05rem/1.2 var(--display); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 99px; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
-.button.main { background: var(--ink); color: var(--paper) }
-.button:hover { background: var(--sun); color: var(--ink) }
+.button { width: auto; min-height: 50px; padding: 12px 26px; font: 700 1.05rem/1.2 var(--display); color: var(--sheet-text); background: var(--sheet); border: 2px solid var(--edge); border-radius: 99px; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center }
+.button.main { background: var(--main); color: var(--main-text); border-color: var(--main-edge) }
+.button:hover, .button.main:hover { background: var(--sun); color: var(--ink) }
 [data-ground=sun] .button:hover { background: var(--pink) }
 
 #song strong { display: block; font: 700 1.6rem/1.2 var(--display) }
@@ -73,14 +125,14 @@ ol { padding: 0; list-style: none; display: grid; gap: 22px }
 ol strong, dt { display: block; font: 700 1.3rem/1.25 var(--display) }
 dl { display: grid; gap: 22px } dd { margin: 0 }
 
-figure { width: min(1180px, 100% - 2 * var(--gutter)); margin: 24vh auto 0; color: var(--ink) }
-figure img { display: block; width: 100%; height: auto; border: 2px solid var(--ink); border-radius: 18px 18px 0 0 }
-figcaption { padding: 14px 20px; background: var(--paper); border: solid var(--ink); border-width: 0 2px 2px; border-radius: 0 0 18px 18px; pointer-events: auto }
+figure { width: min(1180px, 100% - 2 * var(--gutter)); margin: 24vh auto 0; color: var(--sheet-text) }
+figure img { display: block; width: 100%; height: auto; border: 2px solid var(--edge); border-radius: 18px 18px 0 0 }
+figcaption { padding: 14px 20px; background: var(--sheet); border: solid var(--edge); border-width: 0 2px 2px; border-radius: 0 0 18px 18px; pointer-events: auto }
 
 #install > * { width: min(100%, 39vw) }
-pre { padding: 22px 24px; font: 400 .875rem/1.8 Menlo, ui-monospace, monospace; color: var(--ink); background: var(--paper); border-radius: 18px; overflow-x: auto }
+pre { padding: 22px 24px; font: 400 .875rem/1.8 Menlo, ui-monospace, monospace; color: var(--sheet-text); background: var(--sheet); border-radius: 18px; overflow-x: auto }
 #install code:not(pre code) { font: .92em Menlo, ui-monospace, monospace; white-space: nowrap }
-#install .button { width: auto; min-width: 190px; background: var(--sun); border-color: var(--sun) }
+#install .button { width: auto; min-width: 190px; color: var(--ink); background: var(--sun); border-color: var(--sun) }
 #install .button:hover { background: var(--paper) }
 #install .button:focus-visible { outline-color: var(--paper) }
 footer { position: relative; padding: 28px var(--gutter); display: flex; flex-wrap: wrap; gap: 8px 32px; font-size: 1rem }
@@ -164,6 +216,7 @@ scripts/install-app.sh</code></pre>
 </main>
 
 <footer>
+  <span>Made by <a href="https://alejandrosierra.com">Alejandro Sierra</a></span>
   <span>MIT License</span>
   <span>Previews provided courtesy of iTunes</span>
   <span>Not affiliated with Apple or ListenBrainz</span>
@@ -173,9 +226,9 @@ scripts/install-app.sh</code></pre>
 /* The whole page shares one halftone picture. A scene says how dark each dot is; when a section arrives, a sweep redraws
    the dots into its scene. Drag the record to spin it. */
 const $ = s => document.querySelector(s), stage = $('#stage'), canvas = $('canvas'), pen = canvas.getContext('2d')
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 860px)')
-const PINK = [255, 159, 190], PAPER = [255, 247, 243], INK = [28, 42, 168]
-const DOTS = { pink: INK, sun: INK, paper: INK, ink: PINK }
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 860px)'), night = matchMedia('(prefers-color-scheme: dark)')
+const PINK = [255, 159, 190], PAPER = [255, 247, 243], INK = [28, 42, 168], SUN = [255, 216, 61]
+const dotColor = ground => night.matches ? { pink: PINK, sun: SUN, paper: PAPER, ink: PINK }[ground] : ground === 'ink' ? PINK : INK
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k
 const ease = k => k * k * (3 - 2 * k), far = (u, v, x, y) => Math.hypot(u - x, v - y)
 const inside = (u, v, x, y, w, h) => Math.abs(u - x) < w && Math.abs(v - y) < h
@@ -220,7 +273,8 @@ const scenes = {
     if (d > (side < 0 ? .93 : .96)) return 0
     return side < 0 ? 1 : clamp(.92 - side * .78)
   },
-  cover: (u, v) => Math.max(Math.abs(u), Math.abs(v)) > .9 ? 0 : COVERS[song](u, v),
+  // Dots are light at night, so covers swap light and dark to keep their highlights.
+  cover: (u, v) => Math.max(Math.abs(u), Math.abs(v)) > .9 ? 0 : night.matches ? 1 - COVERS[song](u, v) : COVERS[song](u, v),
   map(u, v, time) {
     let dark = 0
     for (const [x, y, r] of NODES) { const d = far(u, v, x, y); if (d < r - .01) return x > .5 ? 1 : x < -.5 ? .95 : .7 }
@@ -243,7 +297,7 @@ const scenes = {
 }
 
 /* ---- The dots ---- */
-let dots = [], middle, reach, cell, wide, high, scene = 'record', ink = INK, wasInk = INK, since = -9999, way = 0, shown = 1, wasShown = 1, pointer = null
+let dots = [], middle, reach, cell, wide, high, scene = 'record', ink = dotColor('pink'), wasInk = ink, since = -9999, way = 0, shown = 1, wasShown = 1, pointer = null
 function size() {
   const scale = Math.min(devicePixelRatio, 2)
   wide = stage.clientWidth; high = stage.clientHeight
@@ -326,13 +380,14 @@ function arrive() {
   const from = tint()
   document.body.dataset.ground = next.dataset.ground
   change(next.dataset.scene)
-  wasInk = first ? DOTS[next.dataset.ground] : from
-  ink = DOTS[next.dataset.ground]
+  ink = dotColor(next.dataset.ground)
+  wasInk = first ? ink : from
   canvas.classList.toggle('grab', scene === 'record')
   $('#spin').hidden = scene !== 'record' && scene !== 'map'
 }
 addEventListener('scroll', arrive, { passive: true })
 document.addEventListener('visibilitychange', wake)
+night.addEventListener('change', () => { change(scene); ink = dotColor(active.dataset.ground) })
 
 /* ---- Spinning the record by hand ---- */
 let held = null
