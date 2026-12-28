@@ -13,14 +13,6 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns build/icon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 cp weekly_discovery/*.py weekly_discovery/app.html "$app/Contents/Resources/weekly_discovery/"
-/usr/bin/python3 scripts/make-shortcut.py "build/Halftune Playlist.unsigned.shortcut"
-if command -v shortcuts >/dev/null 2>&1; then
-  shortcuts sign --mode anyone --input "build/Halftune Playlist.unsigned.shortcut" \
-    --output "$app/Contents/Resources/Halftune Playlist.shortcut"
-  rm -f "build/Halftune Playlist.unsigned.shortcut"
-else
-  mv "build/Halftune Playlist.unsigned.shortcut" "$app/Contents/Resources/Halftune Playlist.shortcut"
-fi
 cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -35,7 +27,7 @@ cat > "$app/Contents/Info.plist" <<'P'
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Halftune reads your play counts, skips and favorites from Music to find songs you may like.</string>
+  <string>Halftune reads what you play in Music to find new songs, and creates playlists from songs you keep.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 P

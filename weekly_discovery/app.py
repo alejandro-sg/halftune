@@ -11,7 +11,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import export, net, rank
+from . import export, media as catalog, net, rank
 
 PAGE = Path(__file__).with_name("app.html")
 VOTES = ("keep", "toss", None)
@@ -103,8 +103,8 @@ def server(lists, media):
                 payload = {
                     "week": playlist["week"],
                     "name": f"Halftune {monday:%B} {monday.day}",
-                    "songs": [{"title": t["title"], "artist": t["artist"], "apple_id": t.get("apple_id"),
-                               "link": export.link(t)} for t in kept],
+                    "songs": [{"mbid": t["mbid"], "title": t["title"], "artist": t["artist"],
+                               "apple_id": t.get("apple_id"), "link": export.link(t)} for t in kept],
                 }
                 return self._send(json.dumps(payload, ensure_ascii=False), "application/json")
             self.send_error(404)
@@ -153,6 +153,8 @@ def server(lists, media):
                     found = media.find(track, playlist["tracks"])
             except (net.NetError, KeyError, TypeError):
                 return self.send_error(502)
+            if isinstance(found, dict) and not found.get("apple_id"):
+                found = {**found, "apple_id": catalog.apple_id(found)}
             self._send(json.dumps(found), "application/json")
 
         def _send(self, text, kind, headers=()):

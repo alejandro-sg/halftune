@@ -46,6 +46,19 @@ The website (`docs/index.html`, served by GitHub Pages from `docs/` on `main`):
   colors in `:root` pick the rest.
 - Check it in both themes, wide, at 390 px, with reduced motion, and with JavaScript off.
 
+Create Apple Music Playlist, in the Mac app:
+
+- Music on a Mac refuses a catalog song from Shortcuts and MediaPlayer (`AddItemToLibrary` answers "never supported", with no
+  error for the caller), and MusicKit marks `createPlaylist` unavailable on macOS. Don't try those again without new evidence.
+- Instead, the Mac app creates the playlist directly on the Mac: it resolves missing catalog IDs through `media.py` (matching
+  artist, title and duration), opens `music://music.apple.com/song/<id>`, finds the track row by catalog ID in `AXIdentifier`,
+  hovers it (with a 2 px nudge so macOS 26 delivers `mouseMoved`) and presses its "Add to Library" button through Accessibility,
+  waits until the song appears in Music's library, and uses AppleScript `duplicate` to put it in the user playlist without
+  duplicating tracks already there.
+- Songs already in Music's library skip the catalog UI and are duplicated straight into the playlist.
+- The app asks before bringing Music to the front, checks for Accessibility permission and a locked screen, lists any songs
+  that could not be added, and reports "created" only after counting the playlist's songs back from Music (`songsInMusic`).
+
 The Mac app (`mac/main.swift`) runs the bundled Python with `/usr/bin/python3`, which is 3.9, so keep the code working there.
 `--until-closed` stops the server when the app goes away. The product is called Halftune; the package, folder and data folder
 keep the name weekly-discovery, so existing lists and votes still load.

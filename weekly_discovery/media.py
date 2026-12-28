@@ -66,7 +66,29 @@ class Media:
 def _media(row):
     found = {"cover": row.get("artworkUrl100", "").replace("/100x100bb", "/600x600bb"),
              "preview": row.get("previewUrl", ""), "link": row.get("trackViewUrl", "")}
-    return {name: url if _trusted(url, HOSTS[name]) else None for name, url in found.items()}
+    result = {name: url if _trusted(url, HOSTS[name]) else None for name, url in found.items()}
+    if row.get("trackId"):
+        result["apple_id"] = str(row["trackId"])
+    if row.get("trackName"):
+        result["catalog_title"] = row["trackName"]
+    if row.get("artistName"):
+        result["catalog_artist"] = row["artistName"]
+    return result
+
+
+def apple_id(found):
+    """The Apple Music catalog track ID from a media lookup, including older cache entries that only saved the link."""
+    if not isinstance(found, dict):
+        return None
+    if found.get("apple_id"):
+        return str(found["apple_id"])
+    link = found.get("link") or ""
+    parts = urllib.parse.urlsplit(link)
+    item = dict(urllib.parse.parse_qsl(parts.query)).get("i")
+    if item and item.isdigit():
+        return item
+    match = re.search(r"/song/(?:[^/]+/)?(\d+)(?:$|[/?])", parts.path)
+    return match[1] if match else None
 
 
 def _trusted(url, host):

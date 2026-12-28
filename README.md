@@ -95,8 +95,19 @@ python3 -m weekly_discovery export ~/Library/Application\ Support/weekly-discove
 
 ### Create a playlist in Apple Music
 
-Halftune never creates a playlist by itself. `publish` shows you the songs, leaves out the ones you tossed, and asks before it
-creates anything. It needs a MusicKit key, which requires a paid Apple Developer account. Without one, use `export`.
+In the Mac app, open **Keepers** and click **Create Apple Music Playlist** to turn that week's kept songs into a playlist
+named after the week (such as `Halftune December 21`). Halftune finds any missing Apple Music catalog IDs, asks before
+bringing Music to the front for a few seconds per song to click **Add to Library**, then adds each song to the playlist and
+confirms by reading the playlist back from Music.
+
+- **Accessibility permission:** The first time you create a playlist, macOS requires Accessibility permission for Halftune
+  (**System Settings → Privacy & Security → Accessibility**). Because the app is signed locally, macOS may ask again after a
+  reinstall.
+- **Screen unlocked:** Keep your Mac unlocked while Halftune adds songs. Any songs that couldn't be matched or added are
+  listed when it finishes. Clicking again adds only songs not already in the playlist.
+
+From the command line, `publish` creates a playlist via Apple's MusicKit API (which requires a paid Apple Developer account),
+and `export` saves a CSV and web page without signing in.
 
 ## Uninstall
 

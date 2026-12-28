@@ -124,7 +124,7 @@ h2 { font: 700 17px/1.1 var(--chrome) }
 .pile footer { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-top: 2px solid var(--ink) }
 .pile footer .actions { display: flex; gap: 8px; flex-wrap: wrap }
 .pile footer .button { padding-inline: 14px }
-#playlist-status { padding: 0; font-size: 13px; color: var(--soft) }
+#playlist-status { padding: 0; font-size: 13px; line-height: 1.35; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto }
 
 .ghost { position: fixed; z-index: 2000; pointer-events: none; color: var(--ink) }
 #drag { position: fixed; z-index: 2001; pointer-events: none; width: 128px; height: 128px; margin: -64px; box-shadow: 0 0 0 2px var(--ink) }
@@ -709,26 +709,31 @@ function appState(state) {
   $('[data-app=window]').textContent = state.window ? 'Move to the menu bar' : 'Open in a window';
   $('#login').ariaChecked = state.login;
 }
+// The app reports here more than once: "busy" while finding and adding songs, and "created" only after counting
+// the playlist's songs back from Music. Any songs that could not be added are listed in result.failed.
 function playlistResult(result) {
-  playlistBusy = false;
-  if ($('#playlist')) $('#playlist').disabled = !songs.some(s => s.vote === 'keep');
+  playlistBusy = result.status === 'busy';
+  if ($('#playlist')) $('#playlist').disabled = playlistBusy || !songs.some(s => s.vote === 'keep');
   const note = $('#playlist-status');
   if (!note) return;
   if (result.status === 'cancelled') { note.textContent = ''; note.hidden = true; return; }
+  const failed = Array.isArray(result.failed) ? result.failed : [];
+  let text = '';
   if (result.status === 'created') {
-    const count = `${result.added} ${result.added === 1 ? 'song' : 'songs'}`;
-    const extra = result.skipped ? `, ${result.skipped} not found` : '';
-    note.textContent = `Created "${result.name}" (${count}${extra})`;
+    const count = result.added < result.kept ? `${result.added} of ${result.kept} songs` : `${result.added} ${result.added === 1 ? 'song' : 'songs'}`;
+    text = `"${result.name}" is in Apple Music (${count}).`;
   } else {
-    note.textContent = result.message || 'Could not create playlist.';
+    text = result.message || 'Could not create the playlist.';
   }
+  if (failed.length) text += `\nCould not add: ${failed.join(', ')}.`;
+  note.textContent = text;
   note.hidden = false;
 }
 $('#playlist').onclick = () => {
   if (!app || playlistBusy || !songs.some(s => s.vote === 'keep')) return;
   playlistBusy = true;
   $('#playlist').disabled = true;
-  $('#playlist-status').textContent = 'Creating playlist…';
+  $('#playlist-status').textContent = 'Checking Music…';
   $('#playlist-status').hidden = false;
   app.postMessage({ action: 'createPlaylist', week: data.week });
 };

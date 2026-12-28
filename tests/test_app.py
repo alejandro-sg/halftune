@@ -3,9 +3,11 @@
 import base64
 import contextlib
 import csv
+import importlib.util
 import io
 import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -365,8 +367,22 @@ class Page(Case):
         self.assertEqual(payload["week"], "2026-12-21")
         self.assertEqual(payload["name"], "Halftune December 21")
         self.assertEqual(len(payload["songs"]), 1)
+        self.assertEqual(payload["songs"][0]["mbid"], "m1")
         self.assertEqual(payload["songs"][0]["title"], "Title 1")
         self.assertEqual(payload["songs"][0]["apple_id"], "11")
+
+    def test_media_returns_apple_id_and_extracts_from_legacy_cached_links(self):
+        by_search = json.loads(self.get("media?song=m2"))
+        self.assertEqual(by_search["apple_id"], "3")
+        self.assertEqual(by_search["catalog_title"], "Title 2")
+        self.assertEqual(by_search["catalog_artist"], "Artist 2")
+        by_id = json.loads(self.get("media?song=m1"))
+        self.assertEqual(by_id["apple_id"], "11")
+        self.assertEqual(media.apple_id({"link": "https://music.apple.com/us/album/corazones/723798638?i=723798834&uo=4"}),
+                         "723798834")
+        self.assertEqual(media.apple_id({"link": "https://music.apple.com/us/song/tren-al-sur/723798834"}), "723798834")
+        self.assertIsNone(media.apple_id({"link": "https://music.apple.com/us/album/corazones/723798638"}))
+        self.assertIsNone(media.apple_id(None))
 
     def test_media_rejects_hostname_suffix_bypass(self):
         self.assertFalse(media._trusted("https://evil-music.apple.com/song/1", "music.apple.com"))
@@ -412,6 +428,39 @@ class Page(Case):
         self.history.write_text(json.dumps(history))
         self.run_app("build", "--library", lib, "--now", NOW)
         self.assertEqual(json.loads(self.history.read_text()), history)
+
+
+class MacPlaylist(unittest.TestCase):
+    """The Mac-only Apple Music playlist flow: Accessibility + AppleScript, confirmed by reading Music back."""
+
+    def setUp(self):
+        self.swift = (ROOT / "mac" / "main.swift").read_text()
+        self.html = page.PAGE.read_text()
+        self.build = (ROOT / "scripts" / "build-app.sh").read_text()
+
+    def test_does_not_use_shortcuts(self):
+        self.assertNotIn("/usr/bin/shortcuts", self.swift)
+        self.assertNotIn(".shortcut", self.build)
+
+    def test_checks_accessibility_screen_lock_and_asks_before_driving_music(self):
+        self.assertIn("AXIsProcessTrusted()", self.swift)
+        self.assertIn("CGSSessionScreenIsLocked", self.swift)
+        self.assertIn("music://music.apple.com/song/", self.swift)
+        self.assertIn("Music will come to the front", self.swift)
+        self.assertIn("Add to Library", self.swift)
+
+    def test_reports_created_only_after_counting_the_songs_in_music(self):
+        body = self.swift[self.swift.index("private func buildPlaylist("):]
+        body = body[:body.index("\n  func webView(")]
+        self.assertEqual(body.count('"status": "created"'), 2)
+        self.assertEqual(body.count("songsInMusic(name)"), 2)
+
+    def test_page_lists_failed_songs_safely_with_text_content(self):
+        fn = self.html[self.html.index("function playlistResult("):]
+        fn = fn[:fn.index("\n$('#playlist').onclick")]
+        self.assertIn("result.failed", fn)
+        self.assertIn("note.textContent = text", fn)
+        self.assertNotIn("innerHTML", fn)
 
 
 class AppleTerms(unittest.TestCase):
