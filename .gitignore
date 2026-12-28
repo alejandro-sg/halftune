@@ -5,3 +5,4 @@ __pycache__/
 /build/
 *.p8
 /docs/research/
+/docs/specs/
