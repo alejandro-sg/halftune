@@ -13,6 +13,14 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns build/icon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 cp weekly_discovery/*.py weekly_discovery/app.html "$app/Contents/Resources/weekly_discovery/"
+/usr/bin/python3 scripts/make-shortcut.py "build/Halftune Playlist.unsigned.shortcut"
+if command -v shortcuts >/dev/null 2>&1; then
+  shortcuts sign --mode anyone --input "build/Halftune Playlist.unsigned.shortcut" \
+    --output "$app/Contents/Resources/Halftune Playlist.shortcut"
+  rm -f "build/Halftune Playlist.unsigned.shortcut"
+else
+  mv "build/Halftune Playlist.unsigned.shortcut" "$app/Contents/Resources/Halftune Playlist.shortcut"
+fi
 cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

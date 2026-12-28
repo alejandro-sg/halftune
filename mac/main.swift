@@ -52,7 +52,9 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
   private var web: WKWebView!
   private var window: NSWindow?
   private var server: Program?, builder: Program?
+  private var serverGeneration = 0
   private var address: URL?
+  private var creatingPlaylist = false
   private var lastLine = "", lastTry = Date.distantPast
   private var unseen = false { didSet { drawIcon() } }
 
@@ -103,11 +105,16 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
   }
 
   private func start() {
+    server?.stop()
+    server = nil
+    serverGeneration += 1
+    let gen = serverGeneration
     address = nil
+    lastLine = ""
     let new = !hasThisWeek()
     status(new ? "Making this week's list. This takes one to two minutes." : "Opening your songs...")
     server = Program(["--no-open", "--until-closed"], line: { [weak self] line in
-      guard let self else { return }
+      guard let self, self.serverGeneration == gen else { return }
       if let range = line.range(of: #"http://127\.0\.0\.1:\d+/\S+"#, options: .regularExpression) {
         self.address = URL(string: String(line[range]))
         self.web.load(URLRequest(url: self.address!))
@@ -117,7 +124,8 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
         if new { self.status(line) }
       }
     }, done: { [weak self] _ in
-      guard let self else { return }
+      guard let self, self.serverGeneration == gen else { return }
+      self.server = nil
       self.address = nil
       self.status(self.lastLine.isEmpty ? "The program stopped." : self.lastLine, link: ("Try again", "weekly:start"))
     })
@@ -136,7 +144,7 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
   private func buildIfNewWeek() {
     guard address != nil, builder == nil, !hasThisWeek(), Date().timeIntervalSince(lastTry) > 6 * 3600 else { return }
     lastTry = Date()
-    builder = Program(["build"], line: { _ in }, done: { [weak self] code in
+    builder = Program(["build"], line: { line in NSLog("Halftune build: %@", line) }, done: { [weak self] code in
       self?.builder = nil
       if code == 0 { self?.unseen = true }
     })
@@ -315,12 +323,163 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
   }
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    switch message.body as? String {
-    case "window": toggleWindow()
-    case "login": toggleLogin()
-    case "quit": NSApp.terminate(nil)
-    default: break
+    if let command = message.body as? String {
+      switch command {
+      case "window": toggleWindow()
+      case "login": toggleLogin()
+      case "quit": NSApp.terminate(nil)
+      default: break
+      }
+      return
     }
+    guard let payload = message.body as? [String: Any], let action = payload["action"] as? String else { return }
+    switch action {
+    case "copyText":
+      if let text = payload["text"] as? String {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+      }
+    case "createPlaylist":
+      createPlaylist(week: payload["week"] as? String)
+    default:
+      break
+    }
+  }
+
+  private func sendPlaylistResult(_ payload: [String: Any]) {
+    guard let data = try? JSONSerialization.data(withJSONObject: payload),
+          let json = String(data: data, encoding: .utf8) else { return }
+    DispatchQueue.main.async { [weak self] in
+      self?.creatingPlaylist = false
+      self?.web.evaluateJavaScript("playlistResult(\(json))")
+    }
+  }
+
+  private func runTool(_ path: String, _ arguments: [String]) -> (Int32, String) {
+    let proc = Process(), out = Pipe(), err = Pipe()
+    proc.executableURL = URL(fileURLWithPath: path)
+    proc.arguments = arguments
+    proc.standardOutput = out
+    proc.standardError = err
+    do {
+      try proc.run()
+      let data = out.fileHandleForReading.readDataToEndOfFile()
+      let errData = err.fileHandleForReading.readDataToEndOfFile()
+      proc.waitUntilExit()
+      let text = String(decoding: data.isEmpty ? errData : data, as: UTF8.self)
+      return (proc.terminationStatus, text)
+    } catch {
+      return (1, error.localizedDescription)
+    }
+  }
+
+  private func playlistExistsInRunningMusic(_ name: String) -> Bool {
+    guard !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Music").isEmpty else { return false }
+    let script = "on run argv\ntell application \"Music\" to return (exists user playlist (item 1 of argv))\nend run"
+    let (code, output) = runTool("/usr/bin/osascript", ["-e", script, "--", name])
+    return code == 0 && output.trimmingCharacters(in: .whitespacesAndNewlines) == "true"
+  }
+
+  private func createPlaylist(week: String?) {
+    guard !creatingPlaylist, let address else {
+      sendPlaylistResult(["status": "error", "message": "Halftune is not ready yet."])
+      return
+    }
+    var components = URLComponents(url: address.appendingPathComponent("keepers.json"), resolvingAgainstBaseURL: false)
+    if let week, !week.isEmpty { components?.queryItems = [URLQueryItem(name: "week", value: week)] }
+    guard let keepersURL = components?.url else {
+      sendPlaylistResult(["status": "error", "message": "Could not load kept songs."])
+      return
+    }
+    creatingPlaylist = true
+    URLSession.shared.dataTask(with: keepersURL) { [weak self] data, _, error in
+      guard let self else { return }
+      guard error == nil, let data,
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let name = object["name"] as? String,
+            let songs = object["songs"] as? [[String: Any]] else {
+        self.sendPlaylistResult(["status": "error", "message": "Could not load kept songs."])
+        return
+      }
+      if songs.isEmpty {
+        self.sendPlaylistResult(["status": "empty", "message": "Keep at least one song first."])
+        return
+      }
+      DispatchQueue.main.async {
+        let alert = NSAlert()
+        alert.messageText = "Create Apple Music playlist \"\(name)\"?"
+        alert.informativeText = "Halftune will add \(songs.count) \(songs.count == 1 ? "song" : "songs") to your Apple Music library."
+        alert.addButton(withTitle: "Create Playlist")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else {
+          self.sendPlaylistResult(["status": "cancelled"])
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let (listCode, listOutput) = self.runTool("/usr/bin/shortcuts", ["list"])
+          let installed = listCode == 0 && listOutput
+            .split(whereSeparator: \.isNewline)
+            .contains { $0.trimmingCharacters(in: .whitespaces) == "Halftune Playlist" }
+          if !installed {
+            let bundled = resources.appendingPathComponent("Halftune Playlist.shortcut")
+            DispatchQueue.main.async { NSWorkspace.shared.open(bundled) }
+            self.sendPlaylistResult(["status": "install", "message": "Add the Halftune Playlist shortcut, then click Create again."])
+            return
+          }
+          if self.playlistExistsInRunningMusic(name) {
+            var proceed = false
+            DispatchQueue.main.sync {
+              let dup = NSAlert()
+              dup.messageText = "\"\(name)\" already exists in Music."
+              dup.informativeText = "Create another playlist with the same name?"
+              dup.addButton(withTitle: "Create Anyway")
+              dup.addButton(withTitle: "Cancel")
+              proceed = dup.runModal() == .alertFirstButtonReturn
+            }
+            if !proceed {
+              self.sendPlaylistResult(["status": "cancelled"])
+              return
+            }
+          }
+          let tempDir = FileManager.default.temporaryDirectory
+          let token = UUID().uuidString
+          let inputURL = tempDir.appendingPathComponent("halftune-\(token)-in.json")
+          let outputURL = tempDir.appendingPathComponent("halftune-\(token)-out.json")
+          defer {
+            try? FileManager.default.removeItem(at: inputURL)
+            try? FileManager.default.removeItem(at: outputURL)
+          }
+          guard let inputData = try? JSONSerialization.data(withJSONObject: ["name": name, "songs": songs]),
+                (try? inputData.write(to: inputURL, options: .atomic)) != nil else {
+            self.sendPlaylistResult(["status": "error", "message": "Could not prepare playlist data."])
+            return
+          }
+          // Run once only — never retry playlist creation.
+          let (runCode, runOutput) = self.runTool("/usr/bin/shortcuts", [
+            "run", "Halftune Playlist", "-i", inputURL.path, "-o", outputURL.path,
+          ])
+          guard runCode == 0 else {
+            let trimmed = runOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.sendPlaylistResult(["status": "error", "message": trimmed.isEmpty ? "The shortcut could not create the playlist." : trimmed])
+            return
+          }
+          var added = songs.count, skipped = 0, createdName = name
+          if let outData = try? Data(contentsOf: outputURL),
+             let summary = try? JSONSerialization.jsonObject(with: outData) as? [String: Any] {
+            if let a = summary["added"] as? Int { added = a }
+            else if let a = summary["added"] as? String, let n = Int(a) { added = n }
+            if let s = summary["skipped"] as? Int { skipped = s }
+            else if let s = summary["skipped"] as? String, let n = Int(s) { skipped = n }
+            if let n = summary["name"] as? String, !n.isEmpty { createdName = n }
+          }
+          if added == 0 {
+            self.sendPlaylistResult(["status": "error", "message": "None of those songs were found in Apple Music."])
+          } else {
+            self.sendPlaylistResult(["status": "created", "name": createdName, "added": added, "skipped": skipped])
+          }
+        }
+      }
+    }.resume()
   }
 
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) { if view.url?.host == "127.0.0.1" { tellPage() } }
@@ -340,7 +499,10 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
   }
 
   private func openOutside(_ url: URL?) {
-    if let url, url.scheme == "https", url.host == "music.apple.com" { NSWorkspace.shared.open(url) }
+    guard let url, url.scheme == "https", url.host == "music.apple.com" else { return }
+    var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    components?.scheme = "music"
+    NSWorkspace.shared.open(components?.url ?? url)
   }
 
   func webView(_ view: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {

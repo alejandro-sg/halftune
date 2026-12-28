@@ -75,10 +75,14 @@ def table(playlist):
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(["Title", "Artist", "ISRC", "Apple Music"])
     for t in playlist["tracks"]:
-        writer.writerow([_cell(t["title"]), _cell(t["artist"]), (t["isrcs"] or [""])[0], link(t)])
+        writer.writerow([_cell(t["title"]), _cell(t["artist"]), _cell((t["isrcs"] or [""])[0]), link(t)])
     return out.getvalue()
 
 
 def _cell(text):
     """Spreadsheets run cells that start like a formula, and song names come from a public database."""
-    return "'" + text if text[:1] in "=@\t\r" or (text[:1] in "+-" and len(text) > 1) else text
+    stripped = text.lstrip()
+    first = stripped[:1]
+    if text[:1] in "\t\r\n" or first in "=@" or (first in "+-" and len(stripped) > 1):
+        return "'" + text
+    return text

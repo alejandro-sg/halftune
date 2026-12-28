@@ -31,7 +31,10 @@ class Credentials:
 
 
 def _service():
-    return os.environ.get("WEEKLY_DISCOVERY_KEYCHAIN", "weekly-discovery")
+    name = os.environ.get("WEEKLY_DISCOVERY_KEYCHAIN", "weekly-discovery")
+    if not re.fullmatch(r"[A-Za-z0-9+/=._-]+", name):
+        raise ValueError("The Keychain service name has unexpected characters.")
+    return name
 
 
 def _read_secret(name):
@@ -191,7 +194,10 @@ def login(ask=input, say=print, open_page=webbrowser.open, wait=300):
             self.wfile.write(page)
 
         def do_POST(self):
-            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self.send_error(400)
             if self.path != f"/{state}" or not 0 < length < 5000:
                 return self.send_error(404)
             try:

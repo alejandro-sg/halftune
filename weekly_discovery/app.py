@@ -1,6 +1,10 @@
 """Serves the listening page to this Mac only, and saves what you keep and toss."""
 
+import contextlib
+import datetime
+import fcntl
 import json
+import re
 import secrets
 import threading
 import urllib.parse
@@ -13,6 +17,18 @@ PAGE = Path(__file__).with_name("app.html")
 VOTES = ("keep", "toss", None)
 
 
+@contextlib.contextmanager
+def history_lock(folder):
+    """Coordinates reads and writes to history.json across processes."""
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(folder / "history.lock", "a+") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 class Lists:
     """The saved lists and the votes on them."""
 
@@ -20,10 +36,17 @@ class Lists:
         self.folder, self.save, self.lock = folder, save, threading.Lock()
 
     def weeks(self):
-        return sorted((p.stem for p in self.folder.glob("????-??-??.json")), reverse=True)
+        return sorted(
+            (p.stem for p in self.folder.glob("????-??-??.json") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", p.stem)),
+            reverse=True,
+        )
 
     def read(self, week):
         """The list for a week with each song's vote, or None."""
+        with self.lock, history_lock(self.folder):
+            return self._read_unlocked(week)
+
+    def _read_unlocked(self, week):
         if week not in self.weeks():
             return None
         playlist = json.loads((self.folder / f"{week}.json").read_text())
@@ -33,8 +56,8 @@ class Lists:
         return playlist
 
     def vote(self, week, mbid, vote):
-        with self.lock:
-            playlist, history = self.read(week), self._history()
+        with self.lock, history_lock(self.folder):
+            playlist, history = self._read_unlocked(week), self._history()
             track = next((t for t in playlist["tracks"] if t["mbid"] == mbid), None) if playlist else None
             pick = next((p for p in history.get(week, []) if track and _song(p) == _song(track)), None)
             if not pick or vote not in VOTES:
@@ -74,11 +97,24 @@ def server(lists, media):
                 kept = {**playlist, "tracks": [t for t in playlist["tracks"] if t["vote"] == "keep"]}
                 return self._send(export.table(kept), "text/csv", {
                     "Content-Disposition": f'attachment; filename="keepers-{week}.csv"'})
+            if path == "keepers.json":
+                monday = datetime.date.fromisoformat(playlist["week"])
+                kept = [t for t in playlist["tracks"] if t["vote"] == "keep"]
+                payload = {
+                    "week": playlist["week"],
+                    "name": f"Halftune {monday:%B} {monday.day}",
+                    "songs": [{"title": t["title"], "artist": t["artist"], "apple_id": t.get("apple_id"),
+                               "link": export.link(t)} for t in kept],
+                }
+                return self._send(json.dumps(payload, ensure_ascii=False), "application/json")
             self.send_error(404)
 
         def do_POST(self):
             path, _ = self._read_address()
-            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self.send_error(400)
             if path != "vote" or not 0 < length < 2000:
                 return self.send_error(404)
             try:
@@ -102,7 +138,7 @@ def server(lists, media):
                 {"id": t["mbid"], "title": t["title"], "artist": t["artist"], "why": t["why"], "kind": t.get("kind"), "vote": t["vote"],
                  "link": export.link(t), "known": bool(t.get("apple_id"))} for t in playlist["tracks"]]}
             # "<" is escaped so a song name can't close the script element.
-            page = PAGE.read_text().replace("NONCE", nonce).replace("DATA", json.dumps(data).replace("<", "\\u003c"))
+            page = PAGE.read_text().replace("__NONCE__", nonce).replace("__DATA__", json.dumps(data).replace("<", "\\u003c"))
             self._send(page, "text/html", {"Content-Security-Policy": (
                 f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; connect-src 'self'; "
                 "img-src https://*.mzstatic.com https://toolbox.marketingtools.apple.com; media-src https://*.itunes.apple.com; "

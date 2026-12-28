@@ -222,6 +222,14 @@ class Learning(unittest.TestCase):
         self.assertGreater(seed("keep")[0], seed("toss")[0])
         self.assertEqual((seed("keep")[1], seed("toss")[1]), (0, 1))
 
+    def test_unplayed_duplicate_does_not_overwrite_played_track(self):
+        past = [{"artist": "P", "title": "pick", "seeds": ["S1"]}]
+        tracks = [track("S1", "a", 9), track("S2", "b", 9),
+                  track("P", "pick", plays=5, skips=0, favorite=True),
+                  {**track("P", "pick", plays=0, skips=0, favorite=False), "id": "dup"}]
+        artists = rank.profile(tracks, NOW, past).artists
+        self.assertGreater(artists[rank.key("S1")]["weight"], artists[rank.key("S2")]["weight"])
+
 
 class Clean(unittest.TestCase):
     def test_bad_rows_are_gone(self):

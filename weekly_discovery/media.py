@@ -14,7 +14,11 @@ HOSTS = {"cover": ".mzstatic.com", "preview": ".itunes.apple.com", "link": "musi
 
 def country():
     """The Mac's region, since songs and previews differ between countries."""
-    result = subprocess.run(["defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True)
+    try:
+        result = subprocess.run(["defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True,
+                                timeout=5, check=False)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return "us"
     found = re.search(r"_([A-Z]{2})\b", result.stdout)
     return found[1].lower() if found else "us"
 
@@ -45,10 +49,13 @@ class Media:
         rows = self._get("search", term=f"{track['artist']} {track['title']}", entity="song", limit=25)
         same = []
         for i, row in enumerate(rows):
-            if not row.get("trackTimeMillis") or not rank.artist_keys(row["artistName"]) & rank.artist_keys(track["artist"]):
+            artist_name, track_name = row.get("artistName"), row.get("trackName")
+            if not row.get("trackTimeMillis") or not artist_name or not track_name:
+                continue
+            if not rank.artist_keys(artist_name) & rank.artist_keys(track["artist"]):
                 continue
             difference = abs(row["trackTimeMillis"] - track["length_ms"])
-            ours, theirs = rank.key(track["title"]), rank.key(row["trackName"])
+            ours, theirs = rank.key(track["title"]), rank.key(track_name)
             # Equal lengths vouch for small differences in spelling, such as "Pt. One" and "Pt. 1".
             alike = difference < 2_000 and difflib.SequenceMatcher(None, ours, theirs).ratio() > 0.8
             if alike or (ours == theirs and difference <= 30_000):
@@ -64,4 +71,7 @@ def _media(row):
 
 def _trusted(url, host):
     parts = urllib.parse.urlsplit(url)
-    return parts.scheme == "https" and (parts.hostname or "").endswith(host)
+    hostname = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not hostname:
+        return False
+    return hostname.endswith(host) if host.startswith(".") else hostname == host

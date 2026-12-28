@@ -35,21 +35,27 @@ def request(url, body=None, headers=None, tries=4):
         raise NetError(f"Refusing to use an address without HTTPS: {parts.hostname}")
     data = json.dumps(body).encode() if body is not None else None
     for attempt in range(tries):
+        wait = None
         req = urllib.request.Request(url, data, {"User-Agent": USER_AGENT, "Accept": "application/json",
                                                  "Content-Type": "application/json", **(headers or {})})
         try:
             with _opener.open(req, timeout=60) as response:
                 return json.loads(response.read() or b"null")
         except urllib.error.HTTPError as error:
-            problem = NetError(f"{parts.hostname} answered {error.code}", error.code)
-            if error.code != 429 and error.code < 500:
+            code = error.code
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            error.close()
+            problem = NetError(f"{parts.hostname} answered {code}", code)
+            if code != 429 and code < 500:
                 raise problem from None
+            if code == 429 and retry_after and retry_after.strip().isdigit():
+                wait = min(int(retry_after.strip()), 15)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
             problem = NetError(f"Could not reach {parts.hostname}: {getattr(error, 'reason', error)}")
         except ValueError:
             problem = NetError(f"{parts.hostname} sent an answer that isn't JSON")
         if attempt + 1 < tries:
-            time.sleep(2 ** (attempt + 1))
+            time.sleep(wait if wait is not None else 2 ** (attempt + 1))
     raise problem from None
 
 
@@ -59,6 +65,7 @@ class Cache:
     def __init__(self, path: Path, interval=1.05, at_once=3):
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)  # callers take turns
+        self.db.execute("pragma journal_mode=WAL")
         self.db.execute("create table if not exists answers (request text primary key, answer text, saved real)")
         self.interval, self.at_once, self.last = interval, at_once, 0.0
 
@@ -92,11 +99,17 @@ class Cache:
     def known(self, name, items):
         """The answers that are already saved, without asking for the others."""
         found, oldest = {}, time.time() - CACHE_DAYS * 86400
-        for item in sorted(items):
-            row = self.db.execute("select answer from answers where request = ? and saved > ?",
-                                  (json.dumps([name, item]), oldest)).fetchone()
-            if row:
-                found[item] = json.loads(row[0])
+        keys = {json.dumps([name, item]): item for item in sorted(items)}
+        key_list = list(keys)
+        for start in range(0, len(key_list), 500):
+            chunk = key_list[start:start + 500]
+            marks = ",".join("?" * len(chunk))
+            rows = self.db.execute(
+                f"select request, answer from answers where request in ({marks}) and saved > ?",
+                (*chunk, oldest),
+            ).fetchall()
+            for req_key, answer in rows:
+                found[keys[req_key]] = json.loads(answer)
         return found
 
     def save(self, name, items, answers):

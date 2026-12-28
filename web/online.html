@@ -97,12 +97,9 @@ function online() {
   $('.row').prepend(apple, tube);
   $('.row').append(dig);
   $('.menu [data-do=play]').remove();
-  $('#csv').replaceWith(make('button', { className: 'button', id: 'copy', textContent: 'Copy list' }));
-  $('#copy').onclick = async () => {
-    const text = songs.filter(s => s.vote === 'keep').map(s => `${s.artist} - ${s.title}`).join('\n');
-    $('#copy').textContent = await navigator.clipboard.writeText(text).then(() => 'Copied', () => 'Couldn\'t copy');
-    setTimeout(() => { $('#copy').textContent = 'Copy list'; }, 2000);
-  };
+  $('#csv').remove();
+  $('#playlist')?.remove();
+  $('#playlist-status')?.remove();
   $('#tossed p').textContent = 'Songs you toss are saved here. You\'ll get fewer like them.';
   $('#done p').textContent = 'You sorted every song.';
   const again = $('#done .button');
@@ -189,7 +186,7 @@ function online() {
     const text = (value, most) => typeof value === 'string' ? value.trim().slice(0, most) : '';
     const song = { id: row.id || crypto.randomUUID(), title: text(row.title, 200), artist: text(row.artist, 200), note: text(row.note ?? row.why, 240),
       vote: ['keep', 'toss'].includes(row.vote) ? row.vote : null, at: row.at || Date.now(), sample: !!row.sample, looked: true };
-    const same = s => (s.title + s.artist).toLowerCase() === (song.title + song.artist).toLowerCase();
+    const same = s => `${s.title}\0${s.artist}`.toLowerCase() === `${song.title}\0${song.artist}`.toLowerCase();
     if (!song.title || !song.artist || songs.some(same)) return null;
     song.image = art(song);
     songs.splice(after ? songs.indexOf(after) + 1 : songs.length, 0, song);

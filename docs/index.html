@@ -326,7 +326,8 @@ const SWEEP = 1100
 const progress = now => calm.matches ? 1 : clamp((now - since) / SWEEP)
 const tint = () => { const k = ease(progress(performance.now())); return ink.map((c, i) => Math.round(mix(wasInk[i], c, k))) }
 
-let last = 0, frame = 0
+let last = 0, frame = 0, groundColor = ''
+const updateGround = () => { groundColor = getComputedStyle(document.body).backgroundColor }
 const wake = () => { frame ||= requestAnimationFrame(draw) }
 function draw(now) {
   frame = 0
@@ -352,11 +353,11 @@ function draw(now) {
   pen.fill()
   shown = mix(wasShown, scene === 'record' ? 1 : 0, ease(k))
   if (shown > .01) label(color)
-  if (k < 1 || pointer || held || Math.abs(speed) > .00002 && scene === 'record' || scene === 'map' && playing && !document.hidden) wake()
+  if (k < 1 || held || Math.abs(speed) > .00002 && scene === 'record' || scene === 'map' && playing && !document.hidden) wake()
 }
 // The record's solid half, grooves and label, drawn sharp over the dots.
 function label(color) {
-  const ground = getComputedStyle(document.body).backgroundColor, circle = (r, from = 0, to = 7) => { pen.beginPath(); pen.arc(0, 0, r, from, to) }
+  const ground = groundColor || getComputedStyle(document.body).backgroundColor, circle = (r, from = 0, to = 7) => { pen.beginPath(); pen.arc(0, 0, r, from, to) }
   pen.save(); pen.translate(...middle); pen.rotate(angle); pen.scale(shown, shown)
   if (shown > .98) { circle(reach * .97, Math.PI / 2, Math.PI * 1.5); pen.fill() }
   pen.strokeStyle = ground; pen.lineWidth = reach * .022
@@ -379,6 +380,7 @@ function arrive() {
   active = next
   const from = tint()
   document.body.dataset.ground = next.dataset.ground
+  updateGround()
   change(next.dataset.scene)
   ink = dotColor(next.dataset.ground)
   wasInk = first ? ink : from
@@ -387,7 +389,8 @@ function arrive() {
 }
 addEventListener('scroll', arrive, { passive: true })
 document.addEventListener('visibilitychange', wake)
-night.addEventListener('change', () => { change(scene); ink = dotColor(active.dataset.ground) })
+document.body.addEventListener('transitionend', event => { if (event.propertyName === 'background-color') { updateGround(); wake() } })
+night.addEventListener('change', () => { updateGround(); change(scene); ink = dotColor(active.dataset.ground) })
 
 /* ---- Spinning the record by hand ---- */
 let held = null

@@ -121,8 +121,10 @@ h2 { font: 700 17px/1.1 var(--chrome) }
 .pile li b { display: block; font: 700 15px/1.2 var(--chrome); overflow-wrap: anywhere }
 .pile li .button { padding: 6px 10px; font-size: 13px }
 .pile p { padding: 22px 18px }
-.pile footer { padding: 12px 14px; border-top: 2px solid var(--ink) }
+.pile footer { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-top: 2px solid var(--ink) }
+.pile footer .actions { display: flex; gap: 8px; flex-wrap: wrap }
 .pile footer .button { padding-inline: 14px }
+#playlist-status { padding: 0; font-size: 13px; color: var(--soft) }
 
 .ghost { position: fixed; z-index: 2000; pointer-events: none; color: var(--ink) }
 #drag { position: fixed; z-index: 2001; pointer-events: none; width: 128px; height: 128px; margin: -64px; box-shadow: 0 0 0 2px var(--ink) }
@@ -272,7 +274,11 @@ h2 { font: 700 17px/1.1 var(--chrome) }
     <div><h2 id="keepers-title">Keepers</h2><button class="button" data-do="keepers" aria-label="Close Keepers">Close</button></div>
     <p>Songs you keep are saved here.</p>
     <ul></ul>
-    <footer><a class="button" id="csv">Save as CSV</a></footer>
+    <footer>
+      <button class="button primary" id="playlist" hidden>Create Apple Music Playlist</button>
+      <div class="actions"><a class="button" id="csv">Save as CSV</a><button class="button" id="copy">Copy list</button></div>
+      <p id="playlist-status" role="status" hidden></p>
+    </footer>
   </section>
   <section class="pile" id="tossed" aria-labelledby="tossed-title" hidden>
     <div><h2 id="tossed-title">Tossed</h2><button class="button" data-do="tossed" aria-label="Close Tossed">Close</button></div>
@@ -291,9 +297,9 @@ h2 { font: 700 17px/1.1 var(--chrome) }
 </section>
 <p id="alert" role="alert" hidden></p>
 
-<script type="application/json" nonce="NONCE" id="data">DATA</script>
+<script type="application/json" nonce="__NONCE__" id="data">__DATA__</script>
 <!--WEB-->
-<script nonce="NONCE">
+<script nonce="__NONCE__">
 const $ = selector => document.querySelector(selector);
 const data = JSON.parse($('#data').textContent), songs = data.songs;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -379,30 +385,41 @@ const audio = new Audio(), seek = $('#seek'), stage = $('#stage canvas'), pen = 
 const SIZE = 172, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 let current = null, wanted = false, last = null, swept = null;
 const layer = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
+const layerCtx = layer.getContext('2d'), frameImage = layerCtx.createImageData(SIZE, SIZE);
+let scrubbing = false, lastSecond = -1, tickTimer = 0, tickFrame = 0;
 
 function paint() {
   if (!current) return;
   current.big ??= dither(current.image || pattern(current), SIZE);
   const done = swept ?? (audio.duration && current.preview ? audio.currentTime / audio.duration : 0);
-  const image = new ImageData(new Uint8ClampedArray(current.big.data), SIZE, SIZE);
+  frameImage.data.set(current.big.data);
   if (current.image && done) {
     // The edge between color and 1-bit breaks up into dots.
     const edge = done * 1.24 - .12;
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++)
-      if (x / SIZE + (BAYER[y % 4 * 4 + x % 4] / 16 - .5) * .24 < edge) image.data[(y * SIZE + x) * 4 + 3] = 0;
+      if (x / SIZE + (BAYER[y % 4 * 4 + x % 4] / 16 - .5) * .24 < edge) frameImage.data[(y * SIZE + x) * 4 + 3] = 0;
   }
   const scale = current.image && done ? 4 : 1;
   if (stage.width !== SIZE * scale) stage.width = stage.height = SIZE * scale;
-  layer.getContext('2d').putImageData(image, 0, 0);
+  layerCtx.putImageData(frameImage, 0, 0);
   if (current.image) pen.drawImage(current.image, 0, 0, stage.width, stage.width);
   pen.imageSmoothingEnabled = false;
   pen.drawImage(layer, 0, 0, stage.width, stage.width);
   pen.imageSmoothingEnabled = true;
-  if (document.activeElement !== seek || !audio.paused) seek.value = done;
-  seek.ariaValueText = `${Math.round(audio.currentTime || 0)} seconds`;
+  if (!scrubbing && (document.activeElement !== seek || !audio.paused)) seek.value = done;
+  const sec = Math.round(audio.currentTime || 0);
+  if (sec !== lastSecond) { lastSecond = sec; seek.ariaValueText = `${sec} seconds`; }
 }
 let repaint = paint;
-function tick() { paint(); if (!audio.paused) setTimeout(() => requestAnimationFrame(tick), calm.matches ? 1000 : 60); }
+function stopTick() {
+  clearTimeout(tickTimer); tickTimer = 0;
+  cancelAnimationFrame(tickFrame); tickFrame = 0;
+}
+function tick() {
+  stopTick();
+  paint();
+  if (!audio.paused) tickTimer = setTimeout(() => { tickTimer = 0; tickFrame = requestAnimationFrame(tick); }, calm.matches ? 1000 : 60);
+}
 
 // Scrolls the crate to a song. Uses layout positions, so a record that is still moving into place doesn't throw it off.
 function reveal(song, behavior = 'auto') {
@@ -445,12 +462,15 @@ audio.onplay = () => {
   tick();
   if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: current.title, artist: current.artist });
 };
+audio.onpause = stopTick;
 audio.onloadedmetadata = audio.onseeked = paint;
 audio.onended = () => {
   const list = open(), next = list.slice(list.indexOf(current) + 1).find(song => !song.looked || song.preview);
   if (next) select(next); else { wanted = false; controls(); }
 };
 audio.onerror = () => { if (audio.src) { current.preview = null; controls(); } };
+seek.onpointerdown = () => { scrubbing = true; };
+seek.onpointerup = seek.onpointercancel = () => { scrubbing = false; };
 seek.oninput = () => { if (audio.duration) { audio.currentTime = seek.value * audio.duration; paint(); } };
 
 /* ---- Covers and previews arrive a few seconds apart, because Apple limits how fast we may ask ---- */
@@ -461,18 +481,22 @@ async function look() {
   looking = true;
   for (let song; song = queue.shift();) {
     if (song.looked) continue;
+    let ok = false;
     try {
       const answer = await fetch(`media?week=${data.week}&song=${encodeURIComponent(song.id)}`);
-      const found = answer.ok && await answer.json();
-      if (found) {
-        song.preview = found.preview; song.link = found.link || song.link;
-        if (found.cover) {
-          const image = Object.assign(new Image(), { crossOrigin: 'anonymous', src: found.cover });
-          await image.decode().then(() => { song.image = image; song.small = song.big = null; }, () => {});
+      if (answer.ok) {
+        ok = true;
+        const found = await answer.json();
+        if (found) {
+          song.preview = found.preview; song.link = found.link || song.link;
+          if (found.cover) {
+            const image = Object.assign(new Image(), { crossOrigin: 'anonymous', src: found.cover });
+            await image.decode().then(() => { song.image = image; song.small = song.big = null; }, () => {});
+          }
         }
       }
     } catch { /* The song keeps its pattern and its link. */ }
-    song.looked = true;
+    if (ok) song.looked = true;
     song.button?.querySelector('.cover').replaceWith(cover(song));
     if (song.vote) piles();
     if (song === current) { $('#open').href = song.link; load(); }
@@ -491,7 +515,7 @@ function step(by) {
 }
 async function vote(song, value, from) {
   if (!songs.includes(song) || song.vote === value) return;
-  const before = song.vote, list = open(), next = list[list.indexOf(song) + 1] || list[list.indexOf(song) - 1];
+  const before = song.vote, prevLast = last, list = open(), next = list[list.indexOf(song) + 1] || list[list.indexOf(song) - 1];
   const focused = document.activeElement === song.button, sorting = document.activeElement.closest('.row');
   from ??= song.button || $('#stage');
   const start = from.getBoundingClientRect();
@@ -508,7 +532,7 @@ async function vote(song, value, from) {
     await save(song, value);
     $('#alert').hidden = true;
   } catch {
-    song.vote = before; render();
+    song.vote = before; last = prevLast; $('#undo').disabled = !last; render();
     $('#alert').textContent = 'That wasn\'t saved. Open Halftune again, then use the page it opens.';
     $('#alert').hidden = false;
   }
@@ -567,8 +591,9 @@ function piles() {
   for (const [value, id, name] of [['keep', 'keepers', 'Keepers'], ['toss', 'tossed', 'Tossed']]) {
     const list = songs.filter(s => s.vote === value);
     $(`#${value}-icon span`).textContent = list.length ? `${name} ${list.length}` : name;
-    $(`#${id} p`).hidden = !!list.length;
+    $(`#${id} p:not(#playlist-status)`).hidden = !!list.length;
     if ($(`#${id} footer`)) $(`#${id} footer`).hidden = !list.length;
+    if (value === 'keep' && $('#playlist')) $('#playlist').disabled = !list.length || playlistBusy;
     const inside = $(`#${id}`).contains(document.activeElement);
     $(`#${id} ul`).replaceChildren(...list.map(song => {
       const item = document.createElement('li'), text = document.createElement('div'), title = document.createElement('b');
@@ -674,12 +699,47 @@ addEventListener('keydown', event => {
 
 /* ---- Inside the Mac app ---- */
 const app = window.webkit?.messageHandlers?.app;
+let playlistBusy = false;
 $('#app').hidden = !app;
+if ($('#playlist')) $('#playlist').hidden = !app;
 for (const button of document.querySelectorAll('[data-app]')) button.onclick = () => { app.postMessage(button.dataset.app); closeMenus(); };
 function appState(state) {
   $('[data-app=window]').textContent = state.window ? 'Move to the menu bar' : 'Open in a window';
   $('#login').ariaChecked = state.login;
 }
+function playlistResult(result) {
+  playlistBusy = false;
+  if ($('#playlist')) $('#playlist').disabled = !songs.some(s => s.vote === 'keep');
+  const note = $('#playlist-status');
+  if (!note) return;
+  if (result.status === 'cancelled') { note.textContent = ''; note.hidden = true; return; }
+  if (result.status === 'created') {
+    const count = `${result.added} ${result.added === 1 ? 'song' : 'songs'}`;
+    const extra = result.skipped ? `, ${result.skipped} not found` : '';
+    note.textContent = `Created "${result.name}" (${count}${extra})`;
+  } else {
+    note.textContent = result.message || 'Could not create playlist.';
+  }
+  note.hidden = false;
+}
+$('#playlist').onclick = () => {
+  if (!app || playlistBusy || !songs.some(s => s.vote === 'keep')) return;
+  playlistBusy = true;
+  $('#playlist').disabled = true;
+  $('#playlist-status').textContent = 'Creating playlist…';
+  $('#playlist-status').hidden = false;
+  app.postMessage({ action: 'createPlaylist', week: data.week });
+};
+$('#copy').onclick = async () => {
+  const text = songs.filter(s => s.vote === 'keep').map(s => `${s.artist} — ${s.title}`).join('\n');
+  if (app) {
+    app.postMessage({ action: 'copyText', text });
+    $('#copy').textContent = 'Copied';
+  } else {
+    $('#copy').textContent = await navigator.clipboard.writeText(text).then(() => 'Copied', () => 'Couldn\'t copy');
+  }
+  setTimeout(() => { $('#copy').textContent = 'Copy list'; }, 2000);
+};
 // Media keys and the Mac's Now Playing controls.
 if (navigator.mediaSession) for (const [key, name] of [['play', 'play'], ['pause', 'play'], ['nexttrack', 'next'], ['previoustrack', 'previous']])
   navigator.mediaSession.setActionHandler(key, act[name]);

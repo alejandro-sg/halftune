@@ -118,7 +118,14 @@ def genre_names(text):
 
 def _lessons(tracks, past):
     """How much more or less to trust each artist whose picks were liked or skipped."""
-    found = {k: t for t in tracks for k in song_keys(t["artist"], t["title"])} if past else {}
+    found = {}
+    if past:
+        for t in tracks:
+            score = (bool(t.get("favorite")), t["plays"], -t["skips"])
+            for k in song_keys(t["artist"], t["title"]):
+                prev = found.get(k)
+                if prev is None or score > (bool(prev.get("favorite")), prev["plays"], -prev["skips"]):
+                    found[k] = t
     said = {"keep": 1, "toss": -1}
     votes = defaultdict(int)
     for pick in past:

@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import webbrowser
 from pathlib import Path
@@ -29,9 +30,18 @@ def say(text):
 
 def save(path, text):
     """Writes the whole file or nothing."""
-    temporary = path.with_name(path.name + ".part")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def read_library(args):
@@ -42,7 +52,7 @@ def read_library(args):
 
 
 def source():
-    return similar.Source(net.Cache(folder() / "cache.db", float(os.environ.get("WEEKLY_DISCOVERY_INTERVAL", 1.05))),
+    return similar.Source(net.Cache(folder() / "cache.db", float(os.environ.get("WEEKLY_DISCOVERY_INTERVAL", "1.05"))),
                           os.environ.get("LISTENBRAINZ_URL", similar.API),
                           os.environ.get("LISTENBRAINZ_LABS_URL", similar.LABS), say)
 
@@ -65,8 +75,10 @@ def this_week(args):
 
 def build(args):
     now, week = this_week(args)
-    history_file = folder() / "history.json"
-    history = json.loads(history_file.read_text()) if history_file.exists() else {}
+    data_dir = folder()
+    history_file = data_dir / "history.json"
+    with app.history_lock(data_dir):
+        history = json.loads(history_file.read_text()) if history_file.exists() else {}
     # Rebuilding a week replaces its list, so only other weeks count as already suggested.
     past = [p for w, picks in sorted(history.items()) if w != week for p in picks]
     tracks = read_library(args)
@@ -91,13 +103,15 @@ def build(args):
     for track in result["tracks"] + result["spares"]:
         track["apple_id"] = links.get(track["mbid"])
     playlist = {"week": week, **result}
-    path = Path(args.out) if args.out else folder() / f"{week}.json"
+    path = Path(args.out) if args.out else data_dir / f"{week}.json"
     save(path, json.dumps(playlist, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
-    votes = {(p["artist"], p["title"]): p["vote"] for p in history.get(week, []) if p.get("vote")}
-    history[week] = [{"artist": t["artist"], "title": t["title"], "seeds": t["why"], "kind": t["kind"],
-                      **({"vote": votes[t["artist"], t["title"]]} if (t["artist"], t["title"]) in votes else {})}
-                     for t in result["tracks"]]
-    save(history_file, json.dumps(history, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
+    with app.history_lock(data_dir):
+        latest = json.loads(history_file.read_text()) if history_file.exists() else {}
+        votes = {(p["artist"], p["title"]): p["vote"] for p in latest.get(week, []) if p.get("vote")}
+        latest[week] = [{"artist": t["artist"], "title": t["title"], "seeds": t["why"], "kind": t["kind"],
+                         **({"vote": votes[t["artist"], t["title"]]} if (t["artist"], t["title"]) in votes else {})}
+                        for t in result["tracks"]]
+        save(history_file, json.dumps(latest, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
     return playlist, path
 
 
@@ -139,7 +153,7 @@ def command_open(args):
 
 
 def command_evaluate(args):
-    result = evaluate.run(source(), read_library(args), datetime.datetime.now().timestamp())
+    result = evaluate.run(source(), read_library(args), datetime.datetime.now(datetime.timezone.utc).timestamp())
     print(f"Hid {result['hidden']} artists you like and looked for them in the top {result['top']} suggestions.\n"
           f"This ranking found {result['ranking']}. Going by popularity alone found {result['popularity']}.\n"
           f"{result['reachable']} were anywhere in the suggestions.")

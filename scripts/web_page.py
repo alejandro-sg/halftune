@@ -11,7 +11,7 @@ DATA = '{"week":null,"weeks":[],"songs":[],"online":true}'
 
 html = (ROOT / "weekly_discovery/app.html").read_text()
 for old, new in (("<title>Halftune</title>", HEAD), ("<!--WEB-->", (ROOT / "web/online.html").read_text()),
-                 (' nonce="NONCE"', ""), (">DATA<", f">{DATA}<")):
+                 (' nonce="__NONCE__"', ""), (">__DATA__<", f">{DATA}<")):
     assert old in html, old
     html = html.replace(old, new)
 Path(sys.argv[1]).write_text(html)

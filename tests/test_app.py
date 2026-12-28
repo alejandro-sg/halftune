@@ -154,6 +154,55 @@ class Requests(Case):
         source.artist_songs(wanted, {"seed": wanted})
         self.assertEqual(len(self.server.seen), 3)
 
+    def test_similar_guards_null_fields_and_bad_index(self):
+        def reply(path, query, body):
+            if path == "/acr-lookup/json":
+                return 200, [{"index": 99, "artist_mbids": ["a1"], "recording_mbid": "r1"},
+                             {"index": -1, "artist_mbids": ["a1"], "recording_mbid": "r2"},
+                             {"index": 0, "artist_mbids": ["a1"], "recording_mbid": "r0"}]
+            if path.startswith("/lb-radio/artist/"):
+                return 200, {"a1": [{"recording_mbid": "r1", "total_listen_count": None},
+                                    {"recording_mbid": "r2", "total_listen_count": 5}]}
+            if path == "/metadata/recording/":
+                return 200, {"r1": {"artist": {"name": "A", "artists": None}, "recording": {"name": "T", "length": 200_000}}}
+            return 404, {}
+        self.server.reply = reply
+        url = os.environ["LISTENBRAINZ_URL"]
+        source = similar.Source(net.Cache(self.dir / "nulls.db", 0), url, url)
+        self.addCleanup(source.cache.db.close)
+        self.assertEqual(source.resolve([{"artist": "A", "title": "T"}]), {("A", "T"): {"artist": "a1", "song": "r0"}})
+        self.assertEqual(source._radio("a1", 0), {"a1": ["r2", "r1"]})
+        self.assertEqual(source.details({"r1"})["r1"]["artist_mbids"], [])
+
+    def test_known_batches_large_lookups_and_retry_after(self):
+        cache = net.Cache(self.dir / "batch.db", 0)
+        self.addCleanup(cache.db.close)
+        items = [f"k{i}" for i in range(600)]
+        cache.save("big", items, {k: i for i, k in enumerate(items)})
+        found = cache.known("big", items)
+        self.assertEqual(len(found), 600)
+        self.assertEqual(found["k599"], 599)
+
+        attempts = [0]
+        class RetryStub(Stub):
+            def answer(self, body):
+                attempts[0] += 1
+                if attempts[0] == 1:
+                    self.send_response(429)
+                    self.send_header("Retry-After", "7")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"ok": true}')
+        srv = HTTPServer(("127.0.0.1", 0), RetryStub)
+        threading.Thread(target=srv.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with mock.patch("time.sleep") as sleeper:
+            self.assertEqual(net.request(f"http://127.0.0.1:{srv.server_port}/x", tries=2), {"ok": True})
+            sleeper.assert_called_once_with(7)
+
 
 class Build(Case):
     def test_genres_are_optional(self):
@@ -207,6 +256,27 @@ class Build(Case):
     def test_check(self):
         self.assertEqual(self.run_app("check", "--library", self.library(60))[0], 0)
         self.assertEqual(self.run_app("check", "--library", self.library(5))[0], 3)
+
+    def test_build_preserves_votes_cast_during_build(self):
+        data_dir = self.dir / "data"
+        data_dir.mkdir()
+        history_file = data_dir / "history.json"
+        history_file.write_text(json.dumps({"2026-12-14": [
+            {"artist": "Old Artist", "title": "Old Song", "seeds": ["Mine 0"]}]}))
+        voted = [False]
+        def reply(path, query, body):
+            if path == "/metadata/artist/" and not voted[0]:
+                voted[0] = True
+                h = json.loads(history_file.read_text())
+                h["2026-12-14"][0]["vote"] = "keep"
+                history_file.write_text(json.dumps(h))
+            return listenbrainz(path, query, body)
+        self.server.reply = reply
+        code, text = self.run_app("build", "--library", self.library(), "--now", NOW)
+        self.assertEqual(code, 0, text)
+        saved = json.loads(history_file.read_text())
+        self.assertEqual(saved["2026-12-14"][0].get("vote"), "keep")
+        self.assertIn("2026-12-21", saved)
 
 
 class Page(Case):
@@ -269,6 +339,28 @@ class Page(Case):
         rows = list(csv.DictReader(self.get("keepers.csv").splitlines()))
         self.assertEqual([r["Title"] for r in rows], ["Title 2"])
 
+    def test_keepers_json_has_only_kept_songs(self):
+        self.vote(song="m1", vote="keep")
+        self.vote(song="m2", vote="toss")
+        payload = json.loads(self.get("keepers.json"))
+        self.assertEqual(payload["week"], "2026-12-21")
+        self.assertEqual(payload["name"], "Halftune December 21")
+        self.assertEqual(len(payload["songs"]), 1)
+        self.assertEqual(payload["songs"][0]["title"], "Title 1")
+        self.assertEqual(payload["songs"][0]["apple_id"], "11")
+
+    def test_media_rejects_hostname_suffix_bypass(self):
+        self.assertFalse(media._trusted("https://evil-music.apple.com/song/1", "music.apple.com"))
+        self.assertFalse(media._trusted("https://sub.music.apple.com/song/1", "music.apple.com"))
+        self.assertFalse(media._trusted("http://music.apple.com/song/1", "music.apple.com"))
+        self.assertFalse(media._trusted("https://evil-mzstatic.com/a.jpg", ".mzstatic.com"))
+        self.assertTrue(media._trusted("https://music.apple.com/song/1", "music.apple.com"))
+        self.assertTrue(media._trusted("https://is1-ssl.mzstatic.com/a.jpg", ".mzstatic.com"))
+        found = media.Media(net.Cache(self.data / "missing_fields.db", 0), f"http://127.0.0.1:{self.server.server_port}", "us")
+        self.addCleanup(found.cache.db.close)
+        self.server.reply = lambda *_: (200, {"results": [{"trackTimeMillis": 200_000}, {"artistName": "A", "trackTimeMillis": 200_000}]})
+        self.assertIsNone(found.find(pick(9), []))
+
     def test_media_matches_the_right_song_and_trusts_only_apple(self):
         self.assertIn("/3.m4a", json.loads(self.get("media?song=m2"))["preview"])
         by_id = json.loads(self.get("media?song=m1"))
@@ -328,6 +420,15 @@ class Export(Case):
         self.assertEqual(len(rows), 30)
         self.assertEqual((rows[1]["Title"], rows[1]["Artist"], rows[1]["ISRC"]), ("Title 1", "Artist 1", "ISRC1"))
         self.assertTrue(rows[0]["Title"].startswith("'"))
+
+    def test_csv_guards_isrc_and_leading_whitespace_formulas(self):
+        bad = pick(1, isrcs=["=CMD()"])
+        bad["title"] = " =SUM(A1)"
+        bad["artist"] = "\t+1234"
+        rows = list(csv.DictReader(export.table({"week": "2026-12-21", "tracks": [bad], "spares": []}).splitlines()))
+        self.assertTrue(rows[0]["Title"].startswith("'"))
+        self.assertTrue(rows[0]["Artist"].startswith("'"))
+        self.assertTrue(rows[0]["ISRC"].startswith("'"))
 
 
 class Publish(Case):
@@ -426,6 +527,10 @@ class Security(Case):
     def test_plain_http_is_refused(self):
         with self.assertRaisesRegex(net.NetError, "HTTPS"):
             net.request("http://example.com/")
+
+    def test_keychain_service_rejects_injection(self):
+        with mock.patch.dict(os.environ, {"WEEKLY_DISCOVERY_KEYCHAIN": 'bad" -a "other'}), self.assertRaises(ValueError):
+            apple._service()
 
     def test_developer_token_verifies(self):
         key, public, signature = (self.dir / n for n in ("k.p8", "k.pub", "sig"))

@@ -24,7 +24,8 @@ class Source:
             rows = net.request(f"{self.labs}/acr-lookup/json", [
                 {"artist_credit_name": a, "recording_name": _plain_title(t)} for a, t in batch])
             return {batch[r["index"]]: {"artist": r["artist_mbids"][0], "song": r["recording_mbid"]}
-                    for r in rows if r.get("artist_mbids") and r.get("recording_mbid")}
+                    for r in rows if isinstance(r.get("index"), int) and 0 <= r["index"] < len(batch)
+                    and r.get("artist_mbids") and r.get("recording_mbid")}
         found = self.cache.get_many("lookup", {(s["artist"], s["title"]) for s in songs}, fetch, 50)
         return {song: ids for song, ids in found.items() if ids}
 
@@ -114,7 +115,7 @@ class Source:
                 return {}
             raise
         return {artist: [r["recording_mbid"] for r in
-                         sorted(rows, key=lambda r: (-r["total_listen_count"], r["recording_mbid"]))[:15]]
+                         sorted(rows, key=lambda r: (-(r.get("total_listen_count") or 0), r["recording_mbid"]))[:15]]
                 for artist, rows in answer.items()}
 
     def details(self, mbids):
@@ -125,7 +126,7 @@ class Source:
                 artist, song = row.get("artist") or {}, row.get("recording") or {}
                 if artist.get("name") and song.get("name"):
                     found[mbid] = {"mbid": mbid, "artist": artist["name"], "title": song["name"],
-                                   "artist_mbids": [a["artist_mbid"] for a in artist.get("artists", [])],
+                                   "artist_mbids": [a["artist_mbid"] for a in (artist.get("artists") or []) if a.get("artist_mbid")],
                                    "length_ms": song.get("length"), "isrcs": song.get("isrcs") or []}
             return found
         return {m: d for m, d in self.cache.get_many("details", mbids, fetch, 250).items() if d}
