@@ -9,6 +9,8 @@ Weekly list of songs that aren't in the user's Apple Music library. Python stand
   it rewards famous artists, and the point is unfamiliar ones.
 - A list starts from 40 artists: `core`, `old` and `deep` in `rank.seeds`. The week decides which, so a rebuild gives the same
   list. Each pick keeps that label as `kind`, in the list and in `history.json`.
+- A fourth `kind`, `stretch`, marks new artists in a genre the listener doesn't play. `mark_stretches` only labels them, and
+  `PLACES` keeps them 4 of 30 places. Votes on them never change how much a favourite counts.
 - Don't translate Music's broad "Alternative" label into a MusicBrainz genre. It drowned out the specific ones, and the ranking
   found a third as many artists the listener later liked.
 - `publish` is the only code that writes to Apple Music. It must always ask first, and must never retry the create call.

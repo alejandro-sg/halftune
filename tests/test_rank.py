@@ -125,6 +125,22 @@ class Genres(unittest.TestCase):
         self.assertEqual(self.order({"metal": {"metal": 5}}), before)
         self.assertEqual(self.order({"rap": {"hip hop": 5}}, rank.profile([track("S1", "a", 9)], NOW)), before)
 
+    def test_only_new_artists_in_unfamiliar_genres_are_stretches(self):
+        names = ["Rap", "Gamelan", "Indie", "S2", "Untagged"]
+        artists = [{"mbid": n.lower(), "name": n, "score": 1.0, "why": ["S1"], "kind": "core"} for n in names]
+        tags = {"rap": {"hip hop": 5}, "gamelan": {"gamelan": 5, "hip-hop": 0}, "indie": {"alternative rock": 5},
+                "s2": {"gamelan": 5}, "untagged": None}
+        ranked = rank.match_genres(artists, tags, self.taste)
+        marked = rank.mark_stretches(ranked, tags, {"s1": {"alternative-rock": 2}, "s2": None}, self.taste)
+        self.assertEqual({a["mbid"] for a in marked if a["kind"] == "stretch"}, {"gamelan"})
+        self.assertEqual([(a["mbid"], a["score"]) for a in marked], [(a["mbid"], a["score"]) for a in ranked])
+
+    def test_no_stretches_without_genres_to_compare(self):
+        artists = [{**a, "kind": "core"} for a in self.artists]
+        tags = {"metal": {"metal": 5}}
+        marked = rank.mark_stretches(rank.match_genres(artists, tags, self.taste), tags, {}, self.taste)
+        self.assertEqual({a["kind"] for a in marked}, {"core"})
+
 
 class Pick(unittest.TestCase):
     def setUp(self):
@@ -190,6 +206,22 @@ class Pick(unittest.TestCase):
         self.assertEqual(len(searched), 45)
         self.assertEqual(sum(a["kind"] == "deep" for a in searched), 9)
 
+    def test_places_are_kept_for_stretches(self):
+        self.artists = [{"mbid": f"{kind}{i}", "name": f"{kind}{i}", "score": score, "why": [f"{kind} {i % 10}"],
+                         "kind": kind}
+                        for kind, score in (("core", 1.0), ("deep", 0.3), ("old", 0.2), ("stretch", 0.05))
+                        for i in range(40)]
+        picked = self.pick([song(a["mbid"], a["mbid"]) for a in self.artists], min_new=20)
+        self.assertEqual({k: sum(t["kind"] == k for t in picked) for k in ("core", "deep", "old", "stretch")},
+                         {"core": 18, "deep": 6, "old": 2, "stretch": 4})
+        searched = rank.worth_searching(self.artists, self.profile, 60)
+        self.assertEqual((len(searched), sum(a["kind"] == "stretch" for a in searched)), (45, 6))
+
+    def test_a_stretch_keeps_its_label_when_a_similar_song_gives_the_reason(self):
+        self.artists = [{"mbid": "fresh", "name": "Fresh", "score": 0.1, "why": ["S1"], "kind": "stretch"}]
+        picked = self.pick([song("1", "fresh", similar=[{"seed": "Known", "score": 1}])])
+        self.assertEqual((picked[0]["kind"], picked[0]["why"][0]), ("stretch", "Known"))
+
     def test_matches_saved_list(self):
         data = json.loads((FIXTURES / "rank_input.json").read_text())
         profile = rank.profile(library.clean(data["library"]), data["now"], data["past"])
@@ -221,6 +253,14 @@ class Learning(unittest.TestCase):
             return taste.artists[rank.key("S1")]["weight"], taste.skipped.get(rank.key("P"), 0)
         self.assertGreater(seed("keep")[0], seed("toss")[0])
         self.assertEqual((seed("keep")[1], seed("toss")[1]), (0, 1))
+
+    def test_a_tossed_stretch_counts_against_the_artist_not_the_favourite(self):
+        def taste(**extra):
+            past = [{"artist": "P", "title": "pick", "seeds": ["S1"], **extra}]
+            return rank.profile([track("S1", "a", 9)], NOW, past)
+        plain, tossed = taste(), taste(kind="stretch", vote="toss")
+        self.assertEqual(tossed.artists, plain.artists)
+        self.assertEqual(tossed.skipped[rank.key("P")], 1)
 
     def test_unplayed_duplicate_does_not_overwrite_played_track(self):
         past = [{"artist": "P", "title": "pick", "seeds": ["S1"]}]

@@ -93,7 +93,11 @@ def build(args):
     artists = rank.score_artists(edges, popularity, taste)
     say("Comparing their genres with yours...")
     artists = artists[:ARTISTS_TO_COMPARE]
-    artists = rank.match_genres(artists, found.genres({a["mbid"] for a in artists}), taste)
+    starts, compared = {e["seed_mbid"] for e in edges}, {a["mbid"] for a in artists}
+    genres = found.genres(compared | starts)
+    tags = {m: g for m, g in genres.items() if m in compared}  # how rare a genre is depends on who is counted
+    artists = rank.match_genres(artists, tags, taste)
+    artists = rank.mark_stretches(artists, tags, {m: genres.get(m) for m in starts}, taste)
     songs = similar.candidates(found, wanted, rank.worth_searching(artists, taste, ARTISTS_TO_SEARCH), edges, taste)
     result = rank.pick(songs, artists, taste, past, args.size)
     if len(result["tracks"]) < args.size:

@@ -52,6 +52,7 @@ song from the radio, only that it isn't in your library.
 3. It asks [ListenBrainz](https://listenbrainz.org), a public database of listening habits, which artists are played by
    people who also play yours.
 4. It moves artists in your favorite genres up, then ranks their songs, removes what you already have, and picks 30.
+   Up to 4 are stretches: artists that people who share your taste also play, in a genre you don't.
 
 ## Privacy
 

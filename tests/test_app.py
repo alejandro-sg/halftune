@@ -213,7 +213,26 @@ class Build(Case):
         code, text = self.run_app("build", "--library", self.library(), "--now", NOW, "--out", out)
         self.assertEqual(code, 0, text)
         self.assertIn("Genres unavailable", text)
-        self.assertEqual({t["kind"] for t in json.loads(out.read_text())["tracks"]}, {"core"})
+        tracks = json.loads(out.read_text())["tracks"]
+        self.assertEqual((len(tracks), {t["kind"] for t in tracks}), (30, {"core"}))
+
+    def test_a_few_picks_come_from_another_genre(self):
+        def reply(path, query, body):
+            if path != "/metadata/artist/":
+                return listenbrainz(path, query, body)
+            return 200, [{"artist_mbid": m, "tag": {"artist": [
+                {"tag": "gamelan" if m in ("new30", "new31", "new32", "new33", "new34", "new35") else "rock",
+                 "count": 3, "genre_mbid": "g"}]}} for m in query["artist_mbids"].split(",")]
+        self.server.reply = reply
+        lib = self.file("rock.json", [{**t, "genre": "Rock"} for t in json.loads(self.library().read_text())])
+        code, text = self.run_app("build", "--library", lib, "--now", NOW)
+        self.assertEqual(code, 0, text)
+        for saved in (json.loads((self.dir / "data" / "2026-12-21.json").read_text())["tracks"],
+                      json.loads((self.dir / "data" / "history.json").read_text())["2026-12-21"]):
+            stretches = [t["artist"] for t in saved if t["kind"] == "stretch"]
+            self.assertEqual((len(saved), len(stretches)), (30, 4))
+            self.assertTrue(all(name >= "New 30" and name <= "New 35" for name in stretches))
+        self.assertIn("A stretch: people who play Mine", text)
 
     def test_list_is_full_repeatable_and_works_without_similar_songs(self):
         lib = self.library()
@@ -410,6 +429,11 @@ class Export(Case):
             self.assertNotIn(text, page)
         self.assertIsNone(re.search(r"\bsrc=|url\(|@import|<link", page.split("<h1>")[0]))
         self.assertIn("default-src 'none'", page)
+
+    def test_page_says_what_a_stretch_is(self):
+        song = {**pick(1), "why": ["<b>x", "Y"], "kind": "stretch"}
+        self.assertIn("A stretch: people who play &lt;b&gt;x and Y also play this",
+                      export.page({"week": "2026-12-21", "tracks": [song], "spares": []}))
 
     def test_csv_needs_no_sign_in(self):
         tracks = [pick(n) for n in range(30)]

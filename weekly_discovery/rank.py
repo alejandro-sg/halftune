@@ -22,7 +22,8 @@ MAX_PER_ARTIST = 2  # only when there are too few artists for one song each
 MAX_PER_SEED = 4    # picks that share a reason, unless the list would come up short
 MIN_NEW_ARTISTS = 20
 CORE, OLD_LOVES = 20, 4    # of the 40 artists a list starts from; a different set of others fills the rest each week
-PLACES = {"deep": 1 / 5, "old": 1 / 15}  # share of a list kept for these; favourites would take nearly all of it
+# Share of a list kept for these; favourites would take nearly all of it. A "stretch" is in a genre you don't play.
+PLACES = {"deep": 1 / 5, "old": 1 / 15, "stretch": 2 / 15}
 OLD_AFTER_DAYS = 2 * HALF_LIFE_DAYS
 DEEP_LIFT = 0.5       # artists beyond the core count at least this share of the 20th favourite
 GENRE_STRENGTH = 2    # how strongly matching genres move an artist
@@ -129,6 +130,8 @@ def _lessons(tracks, past):
     said = {"keep": 1, "toss": -1}
     votes = defaultdict(int)
     for pick in past:
+        if pick.get("kind") == "stretch":  # a guess at a new genre says little about the favourite behind it
+            continue
         track = next((found[k] for k in sorted(song_keys(pick["artist"], pick["title"])) if k in found), None)
         if pick.get("vote") in said:  # what the listener said counts more than what they played
             for seed in pick["seeds"]:
@@ -205,9 +208,9 @@ def score_artists(edges, popularity, taste):
 def match_genres(artists, tags, taste):
     """Reorders artists by how well their genres fit the listener's. Ones without known genres count as average.
 
-    tags: mbid -> {genre: votes}.
+    tags: mbid -> {genre: votes}. Artists as far from the listener's genres as this can tell get "far".
     """
-    tags = {m: {g.replace("-", " "): n for g, n in found.items() if n > 0} for m, found in tags.items() if found}
+    tags = _plain_tags(tags)
     common = Counter(g for found in tags.values() for g in found)
     rare = {g: math.log((1 + len(tags)) / n) for g, n in common.items()}  # "shoegaze" says more than "rock"
     wanted = defaultdict(float)
@@ -221,10 +224,30 @@ def match_genres(artists, tags, taste):
     if not average:
         return artists
     low, high = GENRE_LIMITS
-    changed = [a["score"] * min(high, max(low, (fit.get(a["mbid"], average) / average) ** GENRE_STRENGTH)) for a in artists]
+    moves = [min(high, max(low, (fit.get(a["mbid"], average) / average) ** GENRE_STRENGTH)) for a in artists]
+    changed = [a["score"] * move for a, move in zip(artists, moves)]
     top = max(changed) or 1
-    return sorted(({**a, "score": round(s / top, 6)} for a, s in zip(artists, changed)),
+    return sorted(({**a, "score": round(s / top, 6), "far": move == low} for a, s, move in zip(artists, changed, moves)),
                   key=lambda a: (-a["score"], a["mbid"]))
+
+
+def mark_stretches(artists, tags, seed_tags, taste):
+    """Labels new artists whose main genre is one the listener doesn't play. Changes no score or order.
+
+    seed_tags: the same as tags, for the artists the list starts from. They cover what Music's own labels miss.
+    """
+    tags = _plain_tags(tags)
+    yours = {g for _, shares in taste.genres for g in shares} | {g for found in _plain_tags(seed_tags).values() for g in found}
+
+    def stretch(artist):
+        found = tags.get(artist["mbid"])
+        return (artist.get("far") and found and is_new(artist["name"], taste)
+                and min(found, key=lambda g: (-found[g], g)) not in yours)
+    return [{**a, "kind": "stretch"} if stretch(a) else a for a in artists]
+
+
+def _plain_tags(tags):
+    return {m: {g.replace("-", " "): n for g, n in found.items() if n > 0} for m, found in tags.items() if found}
 
 
 def _unit(vector):
@@ -324,6 +347,8 @@ def _score(song, artist_scores, taste):
     if not artist:
         score -= SKIPPED_ARTIST_PENALTY * max((taste.skipped.get(k, 0) for k in artist_keys(song["artist"])), default=0)
     why = list(dict.fromkeys([s["seed"] for s in similar[:1]] + (artist["why"] if artist else [])))[:2]
-    kind = artist.get("kind", "core") if artist and why[:1] == artist["why"][:1] else "core"
+    kind = artist.get("kind", "core") if artist else "core"
+    if kind != "stretch" and artist and why[:1] != artist["why"][:1]:  # the reason comes from a similar song instead
+        kind = "core"
     return {"mbid": song["mbid"], "artist": song["artist"], "title": song["title"], "kind": kind, "length_ms": song["length_ms"],
             "isrcs": sorted(song["isrcs"]), "new_artist": new, "why": why, "score": round(score, 6)}
